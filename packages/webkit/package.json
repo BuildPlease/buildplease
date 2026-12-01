@@ -60,12 +60,15 @@
     "jiti": "catalog:"
   },
   "devDependencies": {
-    "@buildplease/identity": "workspace:*"
-  },
-  "peerDependencies": {
+    "@buildplease/identity": "workspace:*",
     "inversify": "catalog:",
     "reflect-metadata": "catalog:",
     "zod": "catalog:"
+  },
+  "peerDependencies": {
+    "inversify": "^8.3.0",
+    "reflect-metadata": "^0.2.2",
+    "zod": "^4.6.7"
   },
   "publishConfig": {
     "access": "public",
