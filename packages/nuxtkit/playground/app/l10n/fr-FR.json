@@ -11,7 +11,7 @@
   },
   "navigation": {
     "dashboard": "Tableau de bord",
-    "complexValidation": "Validation complexe"
+    "complexValidation": "Validation des formulaires"
   },
   "operation": {
     "label": {
@@ -70,78 +70,75 @@
       }
     },
     "complexValidation": {
-      "title": "Validation complexe",
-      "description": "Chaînes, nombres, dates, énumérations, tableaux, objets, unions, affinements",
-      "actions": {
-        "fillInvalid": "Remplir avec des valeurs invalides",
-        "fillValid": "Remplir avec des valeurs valides",
-        "reset": "Réinitialiser",
-        "validate": "Valider"
+      "title": "Validation des formulaires",
+      "description": "Modifiez un champ ou changez d’exemple pour voir les messages dans chaque langue.",
+      "showErrors": "Afficher toutes les erreurs",
+      "fillValid": "Remplir avec des exemples valides",
+      "validate": "Valider",
+      "valid": "Tous les champs sont valides.",
+      "invalidSample": "Exemple invalide",
+      "validSample": "Exemple valide",
+      "overrideEmail": "Saisissez l’adresse e-mail où vous recevez les rappels de rendez-vous.",
+      "tabs": {
+        "string": "Texte",
+        "number": "Nombres",
+        "date": "Date et heure",
+        "collection": "Collections",
+        "file": "Fichier",
+        "other": "Autres"
       },
-      "sections": {
-        "stringFields": "Champs de texte",
-        "dateFields": "Champs de date"
+      "groups": {
+        "formats": "Textes et formats",
+        "lengths": "Longueur du texte"
       },
       "fields": {
-        "stringMin1": {
-          "label": "Texte min. 1 (1 caractère min.)",
-          "placeholder": "Au moins 1 caractère"
-        },
-        "stringMin2": {
-          "label": "Texte min. 2 (2 caractères min.)",
-          "placeholder": "Au moins 2 caractères"
-        },
-        "stringMin5": {
-          "label": "Texte min. 5 (5 caractères min.)",
-          "placeholder": "Au moins 5 caractères"
-        },
-        "stringMax1": {
-          "label": "Texte max. 1 (1 caractère max.)",
-          "placeholder": "Au plus 1 caractère"
-        },
-        "stringMax2": {
-          "label": "Texte max. 2 (2 caractères max.)",
-          "placeholder": "Au plus 2 caractères"
-        },
-        "stringMax5": {
-          "label": "Texte max. 5 (5 caractères max.)",
-          "placeholder": "Au plus 5 caractères"
-        },
-        "regexLowercased": {
-          "label": "Format en minuscules",
-          "placeholder": "Lettres minuscules uniquement"
-        },
-        "regexUppercased": {
-          "label": "Format en majuscules",
-          "placeholder": "Lettres majuscules uniquement"
-        },
-        "email": {
-          "label": "Format e-mail",
-          "placeholder": "E-mail valide"
-        },
-        "date": {
-          "label": "Date",
-          "placeholder": "Sélectionner une date"
-        },
-        "dateMin": {
-          "label": "Date minimale (après 2000-01-01)",
-          "placeholder": "Sélectionner une date"
-        },
-        "dateMax": {
-          "label": "Date maximale (avant 2030-01-01)",
-          "placeholder": "Sélectionner une date"
-        },
-        "dateRange": {
-          "label": "Plage de dates"
-        },
-        "dateISO": {
-          "label": "Date ISO",
-          "placeholder": "Date ISO valide (AAAA-MM-JJ)"
-        }
-      },
-      "result": {
-        "valid": "Valide !",
-        "errors": "Erreurs ({count})"
+        "required": "Nom obligatoire",
+        "email": "Adresse e-mail",
+        "website": "Adresse web",
+        "identifier": "Identifiant",
+        "phone": "Téléphone avec indicatif international",
+        "time": "Heure",
+        "dateTime": "Date et heure",
+        "duration": "Durée",
+        "regex": "Trois lettres majuscules",
+        "startsWith": "Début obligatoire",
+        "endsWith": "Fin obligatoire",
+        "includes": "Texte obligatoire",
+        "length1": "Exactement 1 caractère",
+        "length2": "Au moins 2 caractères",
+        "length4": "Au moins 4 caractères",
+        "length5": "Au moins 5 caractères",
+        "length7": "Au moins 7 caractères",
+        "length21": "Au moins 21 caractères",
+        "lengthMax": "Au plus 4 caractères",
+        "lengthZero": "Au plus 0 caractère",
+        "valueMin": "Valeur minimale",
+        "valueMax": "Valeur maximale",
+        "valueAbove": "Valeur supérieure",
+        "valueBelow": "Valeur inférieure",
+        "integer": "Nombre entier",
+        "multiple": "Multiple",
+        "date": "Date du calendrier",
+        "dateMin": "Date la plus ancienne",
+        "dateMax": "Date la plus récente",
+        "selection": "Options disponibles",
+        "itemsMin": "Taille minimale de la liste",
+        "itemsMax": "Taille maximale de l’ensemble",
+        "itemsExact": "Taille exacte de la liste",
+        "invalidKey": "Clé non valide",
+        "invalidElement": "Valeur non valide",
+        "extraKey": "Entrée supplémentaire",
+        "fileMin": "Taille minimale du fichier",
+        "fileMax": "Taille maximale du fichier",
+        "fileType": "Type de fichier pris en charge",
+        "missing": "Valeur manquante",
+        "nullValue": "Valeur nulle",
+        "wrongType": "Type de valeur incorrect",
+        "literal": "Valeur fixe",
+        "union": "Parmi plusieurs types",
+        "custom": "Vérification personnalisée",
+        "unknownFormat": "Format inconnu",
+        "override": "Message personnalisé pour l’e-mail"
       }
     }
   }

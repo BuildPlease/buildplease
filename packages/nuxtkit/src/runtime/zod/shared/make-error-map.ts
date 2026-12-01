@@ -1,227 +1,144 @@
 import type { Composer } from 'vue-i18n';
-import { type $ZodErrorMap, type $ZodStringFormats, util } from 'zod/v4/core';
+import type { $ZodErrorMap } from 'zod/v4/core';
 
 import { useNuxtKit } from '#internal-runtime';
+import { DEFAULT_ZOD_KEY_PREFIX } from '#internal-shared';
 
-import { type Sizable, type SizableUnit, getSizing } from './sizable';
+type Bound = 'minimum' | 'maximum' | 'above' | 'below' | 'exact';
+type MessageValues = Record<string, string>;
+
+const FALLBACK_MESSAGE = 'Check the value and try again.';
 
 export function makeErrorMap(i18n: Composer): $ZodErrorMap {
   const { config } = useNuxtKit();
-  const keyPrefix = config.zodI18n.keyPrefix;
-  const dateFormat = config.zodI18n.dateFormat as Intl.DateTimeFormatOptions | undefined;
+  const { keyPrefix, dateFormat } = config.zodI18n;
 
-  const { t } = i18n;
-  const makeKey = (x: string) => `${keyPrefix}.${x}`;
+  function translate(key: string, values: MessageValues = {}): string | undefined {
+    let path = `${keyPrefix}.${key}`;
+    if (keyPrefix !== DEFAULT_ZOD_KEY_PREFIX) {
+      const locale = i18n.locale.value;
+      const fallbackPath = `${DEFAULT_ZOD_KEY_PREFIX}.${key}`;
+      if (!i18n.te(path, locale) && (i18n.te(fallbackPath, locale) || !i18n.te(path))) {
+        path = fallbackPath;
+      }
+    }
+
+    if (!i18n.te(path)) return undefined;
+    const translated = i18n.t(path, values, { missingWarn: false, fallbackWarn: false });
+    return translated && translated !== path ? translated : undefined;
+  }
+
+  function message(key: string, values?: MessageValues): string {
+    return translate(key, values) ?? translate('invalid') ?? FALLBACK_MESSAGE;
+  }
+
+  function messageLocale(): string {
+    // Use the language of the resource Vue I18n resolved, including for fallback messages.
+    const language = translate('language') ?? 'en';
+    const locale = i18n.locale.value;
+    return locale.toLowerCase().split('-')[0] === language ? locale : language;
+  }
+
+  function boundMessage(origin: string, bound: Bound, limit: number | bigint): string {
+    const locale = messageLocale();
+
+    switch (origin) {
+      case 'date': {
+        const date = new Date(Number(limit));
+        if (Number.isNaN(date.getTime())) return message('invalid');
+        return message(`date.${bound}`, { date: new Intl.DateTimeFormat(locale, dateFormat).format(date) });
+      }
+      case 'string':
+      case 'array':
+      case 'map':
+      case 'set': {
+        const noun = origin === 'string' ? 'length' : 'items';
+        const category = new Intl.PluralRules(locale).select(Number(limit));
+        const count = formatNumber(locale, limit);
+        return (
+          translate(`${noun}.${bound}.${category}`, { count: count }) ??
+          message(`${noun}.${bound}.other`, { count: count })
+        );
+      }
+      case 'file': {
+        const size = new Intl.NumberFormat(locale, { style: 'unit', unit: 'byte', unitDisplay: 'long' }).format(limit);
+        return message(`file.${bound}`, { size: size });
+      }
+      case 'number':
+      case 'int':
+      case 'bigint':
+        return message(`value.${bound}`, { value: formatNumber(locale, limit) });
+      default:
+        return message('invalid');
+    }
+  }
 
   return (issue) => {
     switch (issue.code) {
-      case 'invalid_type': {
-        if (issue.received === undefined || issue.received === null) {
-          return t(makeKey('empty'));
+      case 'invalid_type':
+        if (issue.input === undefined) return message('empty');
+        if (issue.expected === 'int') return message('integer');
+        return message('invalid');
+
+      case 'too_small':
+        if (
+          issue.origin === 'string' &&
+          issue.input === '' &&
+          issue.minimum === 1 &&
+          !issue.exact &&
+          issue.inclusive !== false
+        ) {
+          return message('empty');
         }
-        return t(makeKey('invalid'));
-      }
+        return boundMessage(
+          issue.origin,
+          issue.exact ? 'exact' : issue.inclusive === false ? 'above' : 'minimum',
+          issue.minimum,
+        );
 
-      case 'invalid_value': {
-        if (issue.values.length === 1) {
-          return t(makeKey('invalid_value.single'), { value: stringifyPrimitive(issue.values[0]) });
-        }
-        return t(makeKey('invalid_value.one_of'), { values: joinValues(issue.values) });
-      }
-
-      case 'too_big': {
-        if (issue.exact) {
-          if (issue.origin === 'date') {
-            return t(makeKey('date.exact'), { date: formatDate(i18n, issue.maximum, dateFormat) });
-          }
-          if (hasSizeUnits(issue.origin)) {
-            const unit = unitFor(i18n, makeKey, issue.origin, Number(issue.maximum));
-            return t(makeKey('size.exact'), { count: String(issue.maximum), unit: unit });
-          }
-          return t(makeKey('value.exact'), { count: String(issue.maximum) });
-        }
-
-        if (issue.origin === 'date') {
-          return t(makeKey(issue.inclusive ? 'date.max.inclusive' : 'date.max.exclusive'), {
-            date: formatDate(i18n, issue.maximum, dateFormat),
-          });
-        }
-        if (hasSizeUnits(issue.origin)) {
-          const unit = unitFor(i18n, makeKey, issue.origin, Number(issue.maximum));
-          return t(makeKey(issue.inclusive ? 'size.max.inclusive' : 'size.max.exclusive'), {
-            count: String(issue.maximum),
-            unit: unit,
-          });
-        }
-        return t(makeKey(issue.inclusive ? 'value.max.inclusive' : 'value.max.exclusive'), {
-          count: String(issue.maximum),
-        });
-      }
-
-      case 'too_small': {
-        // MARK: - Required string: z.string().min(1) / .nonempty()
-        const isRequiredNonemptyString = issue.origin === 'string' && issue.minimum === 1;
-        if (isRequiredNonemptyString) {
-          return t(makeKey('empty'));
-        }
-
-        // MARK: - Date: min / exact
-        if (issue.origin === 'date') {
-          if (issue.exact) {
-            return t(makeKey('date.exact'), {
-              date: formatDate(i18n, issue.minimum, dateFormat),
-            });
-          }
-
-          const key = issue.inclusive ? 'date.min.inclusive' : 'date.min.exclusive';
-          return t(makeKey(key), {
-            date: formatDate(i18n, issue.minimum, dateFormat),
-          });
-        }
-
-        // MARK: - Exact size/value (non-date)
-        if (issue.exact) {
-          if (hasSizeUnits(issue.origin)) {
-            const unit = unitFor(i18n, makeKey, issue.origin, Number(issue.minimum));
-            return t(makeKey('size.exact'), {
-              count: String(issue.minimum),
-              unit: unit,
-            });
-          }
-
-          return t(makeKey('value.exact'), {
-            count: String(issue.minimum),
-          });
-        }
-
-        // MARK: - Min size/value (non-date)
-        if (hasSizeUnits(issue.origin)) {
-          const unit = unitFor(i18n, makeKey, issue.origin, Number(issue.minimum));
-          const key = issue.inclusive ? 'size.min.inclusive' : 'size.min.exclusive';
-
-          return t(makeKey(key), {
-            count: String(issue.minimum),
-            unit: unit,
-          });
-        }
-
-        const key = issue.inclusive ? 'value.min.inclusive' : 'value.min.exclusive';
-
-        return t(makeKey(key), {
-          count: String(issue.minimum),
-        });
-      }
+      case 'too_big':
+        return boundMessage(
+          issue.origin,
+          issue.exact ? 'exact' : issue.inclusive === false ? 'below' : 'maximum',
+          issue.maximum,
+        );
 
       case 'invalid_format': {
-        if (issue.format === 'starts_with' && hasStringProp(issue, 'prefix')) {
-          return t(makeKey('format.starts_with'), { prefix: issue.prefix });
+        if (issue.format === 'starts_with' && typeof issue.prefix === 'string') {
+          return message('format.starts_with', { prefix: issue.prefix });
         }
-        if (issue.format === 'ends_with' && hasStringProp(issue, 'suffix')) {
-          return t(makeKey('format.ends_with'), { suffix: issue.suffix });
+        if (issue.format === 'ends_with' && typeof issue.suffix === 'string') {
+          return message('format.ends_with', { suffix: issue.suffix });
         }
-        if (issue.format === 'includes' && hasStringProp(issue, 'includes')) {
-          return t(makeKey('format.includes'), { includes: issue.includes });
+        if (issue.format === 'includes' && typeof issue.includes === 'string') {
+          return message('format.includes', { includes: issue.includes });
         }
-        if (issue.format === 'regex') {
-          return t(makeKey('format.regex'));
-        }
-        return t(makeKey('format.generic'), { noun: nounLabel(t, makeKey, issue.format) });
+
+        const format = issue.format.startsWith('uuid') || issue.format === 'guid' ? 'identifier' : issue.format;
+        return translate(`format.${format}`) ?? message('format.invalid');
       }
 
-      case 'not_multiple_of':
-        return t(makeKey('multiple_of'), { divisor: issue.divisor });
+      case 'invalid_value':
+        if (issue.schema?._zod.def.type === 'file') return message('file.type');
+        return message(issue.schema?._zod.def.type === 'enum' ? 'selection' : 'invalid');
 
-      case 'unrecognized_keys':
-        return t(makeKey('unrecognized_keys'), { keys: joinValues(issue.keys, ', ') });
+      case 'not_multiple_of':
+        return message('multiple_of', { divisor: formatNumber(messageLocale(), issue.divisor) });
 
       case 'invalid_key':
-        return t(makeKey('invalid_key'), { origin: issue.origin });
+      case 'invalid_element':
+      case 'unrecognized_keys':
+        return message('entries');
 
       case 'invalid_union':
-        return t(makeKey('invalid_union'));
-
-      case 'invalid_element':
-        return t(makeKey('invalid_element'), { origin: issue.origin });
-
       case 'custom':
-        return t(makeKey('invalid'));
-
       default:
-        return t(makeKey('invalid'));
+        return message('invalid');
     }
   };
 }
 
-// MARK: - Private
-
-function hasSizeUnits(origin: unknown): boolean {
-  return origin === 'string' || origin === 'file' || origin === 'array' || origin === 'set';
-}
-
-function buildSizable(
-  i18n: Composer,
-  makeKey: (x: string) => string,
-): Sizable & Record<'string' | 'file' | 'array' | 'set', SizableUnit> {
-  const { t } = i18n;
-  return {
-    string: {
-      singular: t(makeKey('units.string.singular')),
-      few: t(makeKey('units.string.few')),
-      many: t(makeKey('units.string.many')),
-      verb: t(makeKey('units.string.verb')),
-    },
-    file: {
-      singular: t(makeKey('units.file.singular')),
-      few: t(makeKey('units.file.few')),
-      many: t(makeKey('units.file.many')),
-      verb: t(makeKey('units.file.verb')),
-    },
-    array: {
-      singular: t(makeKey('units.array.singular')),
-      few: t(makeKey('units.array.few')),
-      many: t(makeKey('units.array.many')),
-      verb: t(makeKey('units.array.verb')),
-    },
-    set: {
-      singular: t(makeKey('units.set.singular')),
-      few: t(makeKey('units.set.few')),
-      many: t(makeKey('units.set.many')),
-      verb: t(makeKey('units.set.verb')),
-    },
-  };
-}
-
-function unitFor(i18n: Composer, makeKey: (x: string) => string, origin: string, count: number): string {
-  const sizable = buildSizable(i18n, makeKey);
-  const sizing = getSizing(origin, count, sizable);
-
-  if (sizing) return sizing.unit;
-
-  return sizable.string.singular;
-}
-
-function nounLabel(
-  translate: Composer['t'],
-  makeKey: (x: string) => string,
-  format: $ZodStringFormats | (string & {}),
-): string {
-  return translate(makeKey(`nouns.${format}`));
-}
-
-function hasStringProp<K extends string>(obj: unknown, key: K): obj is Record<K, string> {
-  return typeof (obj as Record<string, unknown> | null)?.[key] === 'string';
-}
-
-function joinValues(values: ReadonlyArray<util.Primitive>, separator = ' | '): string {
-  return util.joinValues(values as util.Primitive[], separator);
-}
-
-function stringifyPrimitive(value: util.Primitive): string {
-  return util.stringifyPrimitive(value);
-}
-
-function formatDate(i18n: Composer, value: number | bigint | Date, options?: Intl.DateTimeFormatOptions): string {
-  const numericOrDate = typeof value === 'bigint' ? Number(value) : value;
-  const date = typeof numericOrDate === 'number' ? new Date(numericOrDate) : numericOrDate;
-  return options ? i18n.d(date, options) : i18n.d(date);
+function formatNumber(locale: string, value: number | bigint): string {
+  const options = typeof value === 'number' ? { maximumSignificantDigits: 21 } : undefined;
+  return new Intl.NumberFormat(locale, options).format(value);
 }

@@ -11,7 +11,7 @@
   },
   "navigation": {
     "dashboard": "Prehľad",
-    "complexValidation": "Komplexná validácia"
+    "complexValidation": "Validácia formulárov"
   },
   "operation": {
     "label": {
@@ -70,78 +70,75 @@
       }
     },
     "complexValidation": {
-      "title": "Komplexná validácia",
-      "description": "Reťazce, čísla, dátumy, enumy, polia, objekty, uniony, refine",
-      "actions": {
-        "fillInvalid": "Vyplniť neplatné",
-        "fillValid": "Vyplniť platné",
-        "reset": "Obnoviť",
-        "validate": "Validovať"
+      "title": "Validácia formulárov",
+      "description": "Upravte pole alebo prepnite medzi ukážkami a pozrite si hlášky v jednotlivých jazykoch.",
+      "showErrors": "Zobraziť všetky chyby",
+      "fillValid": "Vyplniť platné ukážky",
+      "validate": "Overiť",
+      "valid": "Všetky polia sú vyplnené správne.",
+      "invalidSample": "Neplatná ukážka",
+      "validSample": "Platná ukážka",
+      "overrideEmail": "Zadajte e-mail, na ktorý dostávate pripomienky termínov.",
+      "tabs": {
+        "string": "Text",
+        "number": "Čísla",
+        "date": "Dátum a čas",
+        "collection": "Kolekcie",
+        "file": "Súbor",
+        "other": "Ostatné"
       },
-      "sections": {
-        "stringFields": "Textové polia",
-        "dateFields": "Dátumové polia"
+      "groups": {
+        "formats": "Text a formáty",
+        "lengths": "Dĺžka textu"
       },
       "fields": {
-        "stringMin1": {
-          "label": "Text min. 1 (min. 1 znak)",
-          "placeholder": "Aspoň 1 znak"
-        },
-        "stringMin2": {
-          "label": "Text min. 2 (min. 2 znaky)",
-          "placeholder": "Aspoň 2 znaky"
-        },
-        "stringMin5": {
-          "label": "Text min. 5 (min. 5 znakov)",
-          "placeholder": "Aspoň 5 znakov"
-        },
-        "stringMax1": {
-          "label": "Text max. 1 (max. 1 znak)",
-          "placeholder": "Najviac 1 znak"
-        },
-        "stringMax2": {
-          "label": "Text max. 2 (max. 2 znaky)",
-          "placeholder": "Najviac 2 znaky"
-        },
-        "stringMax5": {
-          "label": "Text max. 5 (max. 5 znakov)",
-          "placeholder": "Najviac 5 znakov"
-        },
-        "regexLowercased": {
-          "label": "Formát malých písmen",
-          "placeholder": "Iba malé písmená"
-        },
-        "regexUppercased": {
-          "label": "Formát veľkých písmen",
-          "placeholder": "Iba veľké písmená"
-        },
-        "email": {
-          "label": "Formát e-mailu",
-          "placeholder": "Platný e-mail"
-        },
-        "date": {
-          "label": "Dátum",
-          "placeholder": "Vyberte dátum"
-        },
-        "dateMin": {
-          "label": "Minimálny dátum (po 2000-01-01)",
-          "placeholder": "Vyberte dátum"
-        },
-        "dateMax": {
-          "label": "Maximálny dátum (pred 2030-01-01)",
-          "placeholder": "Vyberte dátum"
-        },
-        "dateRange": {
-          "label": "Rozsah dátumov"
-        },
-        "dateISO": {
-          "label": "ISO dátum",
-          "placeholder": "Platný ISO dátum (RRRR-MM-DD)"
-        }
-      },
-      "result": {
-        "valid": "Platné!",
-        "errors": "Chyby ({count})"
+        "required": "Povinné meno",
+        "email": "E-mailová adresa",
+        "website": "Webová adresa",
+        "identifier": "Identifikátor",
+        "phone": "Telefón s medzinárodnou predvoľbou",
+        "time": "Čas",
+        "dateTime": "Dátum a čas",
+        "duration": "Trvanie",
+        "regex": "Tri veľké písmená",
+        "startsWith": "Povinný začiatok",
+        "endsWith": "Povinná koncovka",
+        "includes": "Povinná časť textu",
+        "length1": "Presne 1 znak",
+        "length2": "Aspoň 2 znaky",
+        "length4": "Aspoň 4 znaky",
+        "length5": "Aspoň 5 znakov",
+        "length7": "Aspoň 7 znakov",
+        "length21": "Aspoň 21 znakov",
+        "lengthMax": "Najviac 4 znaky",
+        "lengthZero": "Najviac 0 znakov",
+        "valueMin": "Najnižšia hodnota",
+        "valueMax": "Najvyššia hodnota",
+        "valueAbove": "Hodnota nad hranicou",
+        "valueBelow": "Hodnota pod hranicou",
+        "integer": "Celé číslo",
+        "multiple": "Násobok",
+        "date": "Kalendárny dátum",
+        "dateMin": "Najskorší dátum",
+        "dateMax": "Najneskorší dátum",
+        "selection": "Dostupné možnosti",
+        "itemsMin": "Minimálny počet položiek",
+        "itemsMax": "Maximálny počet položiek v množine",
+        "itemsExact": "Presný počet položiek",
+        "invalidKey": "Neplatný kľúč položky",
+        "invalidElement": "Neplatná hodnota položky",
+        "extraKey": "Položka navyše",
+        "fileMin": "Minimálna veľkosť súboru",
+        "fileMax": "Maximálna veľkosť súboru",
+        "fileType": "Podporovaný typ súboru",
+        "missing": "Chýbajúca hodnota",
+        "nullValue": "Hodnota null",
+        "wrongType": "Nesprávny typ hodnoty",
+        "literal": "Pevná hodnota",
+        "union": "Jeden z viacerých typov",
+        "custom": "Vlastná kontrola",
+        "unknownFormat": "Neznámy formát",
+        "override": "Vlastná hláška pre e-mail"
       }
     }
   }

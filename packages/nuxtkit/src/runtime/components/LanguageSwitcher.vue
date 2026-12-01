@@ -36,35 +36,34 @@
 </template>
 
 <script setup lang="ts">
-import type { LocaleObject } from '@nuxtjs/i18n';
 import { computed } from 'vue';
 
 import { useI18n } from '#imports';
 
+const { locale: currentCode, locales, setLocale, t } = useI18n();
+
+type LocaleCode = Parameters<typeof setLocale>[0];
+
 interface LanguageItem {
-  value: string;
+  value: LocaleCode;
   label: string;
   flag: string;
 }
 
-const { locale: currentCode, locales, setLocale, t } = useI18n();
-
-const items = computed<LanguageItem[]>(() => {
-  const configured: readonly (string | LocaleObject)[] = locales.value;
-
-  return configured.map((entry) => {
+const items = computed<LanguageItem[]>(() =>
+  locales.value.map((entry) => {
     const locale = typeof entry === 'string' ? { code: entry, language: entry, name: entry } : entry;
     return {
       value: locale.code,
       label: locale.name ?? locale.code,
       flag: flagForLanguage(locale.language ?? locale.code),
     };
-  });
-});
+  }),
+);
 
 const currentLocale = computed(() => items.value.find((item) => item.value === currentCode.value));
 
-async function onSelect(code: string): Promise<void> {
+async function onSelect(code: LocaleCode): Promise<void> {
   if (code === currentCode.value) return;
   await setLocale(code);
 }

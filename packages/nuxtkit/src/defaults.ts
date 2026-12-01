@@ -1,9 +1,10 @@
+import { DEFAULT_ZOD_KEY_PREFIX } from './internal-shared';
 import type { NuxtKitOptions } from './types';
 
 export const DEFAULT_OPTIONS = {
   debug: false,
   zodI18n: {
-    keyPrefix: 'nuxtkit.zod',
+    keyPrefix: DEFAULT_ZOD_KEY_PREFIX,
     dateFormat: {
       day: 'numeric',
       month: 'long',

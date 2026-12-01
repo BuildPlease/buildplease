@@ -11,7 +11,7 @@
   },
   "navigation": {
     "dashboard": "Dashboard",
-    "complexValidation": "Complex Validation"
+    "complexValidation": "Form validation"
   },
   "operation": {
     "label": {
@@ -70,78 +70,75 @@
       }
     },
     "complexValidation": {
-      "title": "Complex Validation",
-      "description": "Strings, numbers, dates, enums, arrays, objects, unions, refine",
-      "actions": {
-        "fillInvalid": "Fill Invalid",
-        "fillValid": "Fill Valid",
-        "reset": "Reset",
-        "validate": "Validate"
+      "title": "Form validation",
+      "description": "Edit a field or switch between paired examples to see how form errors read in each language.",
+      "showErrors": "Show all errors",
+      "fillValid": "Fill with valid examples",
+      "validate": "Validate",
+      "valid": "All fields passed validation.",
+      "invalidSample": "Invalid example",
+      "validSample": "Valid example",
+      "overrideEmail": "Use the email address where you receive appointment reminders.",
+      "tabs": {
+        "string": "String",
+        "number": "Number",
+        "date": "Date & time",
+        "collection": "Collections",
+        "file": "File",
+        "other": "Other"
       },
-      "sections": {
-        "stringFields": "String Fields",
-        "dateFields": "Date Fields"
+      "groups": {
+        "formats": "Text and formats",
+        "lengths": "Text length"
       },
       "fields": {
-        "stringMin1": {
-          "label": "String Min 1 (min 1 char)",
-          "placeholder": "At least 1 character"
-        },
-        "stringMin2": {
-          "label": "String Min 2 (min 2 chars)",
-          "placeholder": "At least 2 characters"
-        },
-        "stringMin5": {
-          "label": "String Min 5 (min 5 chars)",
-          "placeholder": "At least 5 characters"
-        },
-        "stringMax1": {
-          "label": "String Max 1 (max 1 char)",
-          "placeholder": "At most 1 character"
-        },
-        "stringMax2": {
-          "label": "String Max 2 (max 2 chars)",
-          "placeholder": "At most 2 characters"
-        },
-        "stringMax5": {
-          "label": "String Max 5 (max 5 chars)",
-          "placeholder": "At most 5 characters"
-        },
-        "regexLowercased": {
-          "label": "Lowercase Format",
-          "placeholder": "Lowercase letters only"
-        },
-        "regexUppercased": {
-          "label": "Uppercase Format",
-          "placeholder": "Uppercase letters only"
-        },
-        "email": {
-          "label": "Email Format",
-          "placeholder": "Valid email"
-        },
-        "date": {
-          "label": "Date",
-          "placeholder": "Select a date"
-        },
-        "dateMin": {
-          "label": "Date With Min (After 2000-01-01)",
-          "placeholder": "Select a date"
-        },
-        "dateMax": {
-          "label": "Date With Max (Before 2030-01-01)",
-          "placeholder": "Select a date"
-        },
-        "dateRange": {
-          "label": "Date Range"
-        },
-        "dateISO": {
-          "label": "ISO Date",
-          "placeholder": "Valid ISO date (YYYY-MM-DD)"
-        }
-      },
-      "result": {
-        "valid": "Valid!",
-        "errors": "Errors ({count})"
+        "required": "Required name",
+        "email": "Email address",
+        "website": "Web address",
+        "identifier": "Identifier",
+        "phone": "International phone number",
+        "time": "Time",
+        "dateTime": "Date and time",
+        "duration": "Duration",
+        "regex": "Three uppercase letters",
+        "startsWith": "Required beginning",
+        "endsWith": "Required ending",
+        "includes": "Required text",
+        "length1": "Exactly 1 character",
+        "length2": "At least 2 characters",
+        "length4": "At least 4 characters",
+        "length5": "At least 5 characters",
+        "length7": "At least 7 characters",
+        "length21": "At least 21 characters",
+        "lengthMax": "At most 4 characters",
+        "lengthZero": "At most 0 characters",
+        "valueMin": "Minimum value",
+        "valueMax": "Maximum value",
+        "valueAbove": "Greater than a value",
+        "valueBelow": "Less than a value",
+        "integer": "Whole number",
+        "multiple": "Multiple",
+        "date": "Calendar date",
+        "dateMin": "Earliest date",
+        "dateMax": "Latest date",
+        "selection": "Available options",
+        "itemsMin": "Minimum list size",
+        "itemsMax": "Maximum set size",
+        "itemsExact": "Exact list size",
+        "invalidKey": "Invalid entry key",
+        "invalidElement": "Invalid entry value",
+        "extraKey": "Extra entry",
+        "fileMin": "Minimum file size",
+        "fileMax": "Maximum file size",
+        "fileType": "Supported file type",
+        "missing": "Missing value",
+        "nullValue": "Null value",
+        "wrongType": "Wrong value type",
+        "literal": "Fixed value",
+        "union": "One of several types",
+        "custom": "Custom check",
+        "unknownFormat": "Unknown format",
+        "override": "App-specific email message"
       }
     }
   }

@@ -1,421 +1,51 @@
 <template>
-  <UContainer class="flex flex-1 items-center justify-center py-8">
-    <div class="mb-6 flex w-full max-w-2xl flex-col items-center">
-      <div class="mb-6 flex w-full items-center justify-between">
-        <div class="flex w-full flex-col items-start">
-          <h1 class="text-xl font-semibold">{{ t('page.complexValidation.title') }}</h1>
-          <p class="w-full text-left text-sm opacity-70">
-            {{ t('page.complexValidation.description') }}
-          </p>
-        </div>
-        <div class="flex items-center gap-2">
-          <UButton
-            size="xs"
-            variant="soft"
-            class="h-10 w-auto whitespace-nowrap"
-            @click="fillInvalid"
-          >
-            {{ t('page.complexValidation.actions.fillInvalid') }}
-          </UButton>
-          <UButton
-            size="xs"
-            variant="soft"
-            class="h-10 w-auto whitespace-nowrap"
-            @click="fillValid"
-          >
-            {{ t('page.complexValidation.actions.fillValid') }}
-          </UButton>
-          <UButton
-            size="xs"
-            variant="soft"
-            class="h-10 w-auto whitespace-nowrap"
-            @click="resetForm"
-          >
-            {{ t('page.complexValidation.actions.reset') }}
-          </UButton>
-        </div>
-      </div>
-    </div>
+  <UContainer class="max-w-6xl py-8 sm:py-12">
+    <header class="mb-6">
+      <h1 class="text-highlighted text-3xl font-semibold tracking-tight sm:text-4xl">
+        {{ t('page.complexValidation.title') }}
+      </h1>
+      <p class="text-muted mt-2 max-w-xl text-sm leading-6">
+        {{ t('page.complexValidation.description') }}
+      </p>
+    </header>
 
-    <UForm
-      :schema="schema"
-      :state="state as ComplexData"
-      class="mt-8 flex w-full flex-col items-center space-y-8"
-      @submit="onSubmit"
-      @error="onError"
+    <UTabs
+      :items="items"
+      default-value="string"
+      :unmount-on-hide="false"
+      class="items-start"
+      :ui="{ list: 'max-w-full overflow-x-auto sm:w-fit', trigger: 'shrink-0', content: 'pt-4' }"
     >
-      <!-- String Fields Section -->
-      <UCard class="mx-auto mb-4 w-full max-w-2xl p-6">
-        <template #header>
-          <h2 class="mb-3 text-sm font-medium opacity-80">{{ t('page.complexValidation.sections.stringFields') }}</h2>
-        </template>
-        <div class="space-y-4">
-          <UFormField
-            name="stringFields.stringMin1"
-            :label="t('page.complexValidation.fields.stringMin1.label')"
-          >
-            <UInput
-              v-model="state.stringFields.stringMin1"
-              class="w-full"
-              :placeholder="t('page.complexValidation.fields.stringMin1.placeholder')"
-            />
-          </UFormField>
-          <UFormField
-            name="stringFields.stringMin2"
-            :label="t('page.complexValidation.fields.stringMin2.label')"
-          >
-            <UInput
-              v-model="state.stringFields.stringMin2"
-              class="w-full"
-              :placeholder="t('page.complexValidation.fields.stringMin2.placeholder')"
-            />
-          </UFormField>
-          <UFormField
-            name="stringFields.stringMin5"
-            :label="t('page.complexValidation.fields.stringMin5.label')"
-          >
-            <UInput
-              v-model="state.stringFields.stringMin5"
-              class="w-full"
-              :placeholder="t('page.complexValidation.fields.stringMin5.placeholder')"
-            />
-          </UFormField>
-
-          <UFormField
-            name="stringFields.stringMax1"
-            :label="t('page.complexValidation.fields.stringMax1.label')"
-          >
-            <UInput
-              v-model="state.stringFields.stringMax1"
-              class="w-full"
-              :placeholder="t('page.complexValidation.fields.stringMax1.placeholder')"
-            />
-          </UFormField>
-
-          <UFormField
-            name="stringFields.stringMax2"
-            :label="t('page.complexValidation.fields.stringMax2.label')"
-          >
-            <UInput
-              v-model="state.stringFields.stringMax2"
-              class="w-full"
-              :placeholder="t('page.complexValidation.fields.stringMax2.placeholder')"
-            />
-          </UFormField>
-
-          <UFormField
-            name="stringFields.stringMax5"
-            :label="t('page.complexValidation.fields.stringMax5.label')"
-          >
-            <UInput
-              v-model="state.stringFields.stringMax5"
-              class="w-full"
-              :placeholder="t('page.complexValidation.fields.stringMax5.placeholder')"
-            />
-          </UFormField>
-
-          <UFormField
-            name="stringFields.regexLowercased"
-            :label="t('page.complexValidation.fields.regexLowercased.label')"
-          >
-            <UInput
-              v-model="state.stringFields.regexLowercased"
-              class="w-full"
-              :placeholder="t('page.complexValidation.fields.regexLowercased.placeholder')"
-            />
-          </UFormField>
-          <UFormField
-            name="stringFields.regexUppercased"
-            :label="t('page.complexValidation.fields.regexUppercased.label')"
-          >
-            <UInput
-              v-model="state.stringFields.regexUppercased"
-              class="w-full"
-              :placeholder="t('page.complexValidation.fields.regexUppercased.placeholder')"
-            />
-          </UFormField>
-          <UFormField
-            name="stringFields.email"
-            :label="t('page.complexValidation.fields.email.label')"
-          >
-            <UInput
-              v-model="state.stringFields.email"
-              type="email"
-              class="w-full"
-              :placeholder="t('page.complexValidation.fields.email.placeholder')"
-            />
-          </UFormField>
-        </div>
-      </UCard>
-
-      <!-- Date Fields Section -->
-      <UCard class="mx-auto mb-4 w-full max-w-2xl p-6">
-        <template #header>
-          <h2 class="mb-3 text-sm font-medium opacity-80">{{ t('page.complexValidation.sections.dateFields') }}</h2>
-        </template>
-        <div class="space-y-4">
-          <!-- Simple Date -->
-          <UFormField
-            name="dates.date"
-            :label="t('page.complexValidation.fields.date.label')"
-          >
-            <UInputDate
-              v-model="dateModel"
-              :locale="locale"
-              class="w-full"
-            />
-          </UFormField>
-
-          <!-- Date with Min -->
-          <UFormField
-            name="dates.dateMin"
-            :label="t('page.complexValidation.fields.dateMin.label')"
-          >
-            <UInputDate
-              v-model="dateMinModel"
-              :locale="locale"
-              class="w-full"
-            />
-          </UFormField>
-
-          <!-- Date with Max -->
-          <UFormField
-            name="dates.dateMax"
-            :label="t('page.complexValidation.fields.dateMax.label')"
-          >
-            <UInputDate
-              v-model="dateMaxModel"
-              :locale="locale"
-              class="w-full"
-            />
-          </UFormField>
-
-          <!-- Date Range -->
-          <UFormField
-            name="dates.dateRange"
-            :label="t('page.complexValidation.fields.dateRange.label')"
-            :error-pattern="/^dates.dateRange\.(start|end)$/"
-          >
-            <UInputDate
-              v-model="dateRangeModel"
-              range
-              :locale="locale"
-              class="w-full"
-            />
-          </UFormField>
-
-          <!-- ISO Date -->
-          <UFormField
-            name="dates.dateISO"
-            :label="t('page.complexValidation.fields.dateISO.label')"
-          >
-            <UInput
-              v-model="state.dates.dateISO"
-              class="w-full"
-              :placeholder="t('page.complexValidation.fields.dateISO.placeholder')"
-            />
-          </UFormField>
-        </div>
-      </UCard>
-
-      <!-- Submit Button -->
-      <div class="mt-6 flex justify-center gap-3">
-        <UButton
-          :label="t('page.complexValidation.actions.validate')"
-          type="submit"
-          color="primary"
-        />
-      </div>
-    </UForm>
-
-    <!-- Validation Result -->
-    <div
-      v-if="result"
-      class="mt-6 flex w-full flex-col items-center"
-    >
-      <UAlert
-        v-if="result.ok"
-        color="success"
-        variant="subtle"
-        :title="t('page.complexValidation.result.valid')"
-        class="w-full max-w-sm"
-      />
-      <UAlert
-        v-else
-        color="error"
-        variant="soft"
-        :title="t('page.complexValidation.result.errors', { count: result.errors.length })"
-        class="w-full max-w-sm"
-      />
-      <pre class="mt-2 w-full max-w-sm overflow-auto text-left text-xs opacity-80">{{ resultPretty }}</pre>
-    </div>
+      <template #content="{ item }">
+        <ValidationExamplesForm :sections="item.sections" />
+      </template>
+    </UTabs>
   </UContainer>
 </template>
 
 <script setup lang="ts">
-import { type DateValue, getLocalTimeZone, parseDate } from '@internationalized/date';
-import type { FormErrorEvent, FormSubmitEvent } from '@nuxt/ui';
-import { computed, reactive, ref } from 'vue';
+import { collectionSections } from '~/schema/validation/collection';
+import { dateSections } from '~/schema/validation/date';
+import { fileSections } from '~/schema/validation/file';
+import { numberSections } from '~/schema/validation/number';
+import { otherSections } from '~/schema/validation/other';
+import { makeStringSections } from '~/schema/validation/string';
 
-import { type ComplexData, type ComplexDto, complexSchema } from '~/schema/complex';
+definePageMeta({ layout: 'logged-in', key: 'zod-validation' });
 
-const schema = complexSchema;
-const { locale, t } = useI18n();
-const result = ref<{ ok: boolean; errors: any[] } | null>(null);
-const resultPretty = computed(() => (result.value ? JSON.stringify(result.value, null, 2) : ''));
-
-const timezone = getLocalTimeZone();
-
-type DateRangeValue = {
-  start: DateValue | undefined;
-  end: DateValue | undefined;
-};
-
-function toDateValue(value: Date | undefined): DateValue | undefined {
-  if (!value || Number.isNaN(value.getTime())) {
-    return undefined;
-  }
-
-  return parseDate(value.toISOString().slice(0, 10));
-}
-
-function toDate(value: DateValue | undefined): Date | undefined {
-  return value?.toDate(timezone);
-}
-
-const dateModel = computed<DateValue | undefined>({
-  get: () => toDateValue(state.dates.date),
-  set: (value) => {
-    state.dates.date = toDate(value);
-  },
-});
-
-const dateMinModel = computed<DateValue | undefined>({
-  get: () => toDateValue(state.dates.dateMin),
-  set: (value) => {
-    state.dates.dateMin = toDate(value);
-  },
-});
-
-const dateMaxModel = computed<DateValue | undefined>({
-  get: () => toDateValue(state.dates.dateMax),
-  set: (value) => {
-    state.dates.dateMax = toDate(value);
-  },
-});
-
-const dateRangeModel = computed<DateRangeValue>({
-  get: () => ({
-    start: toDateValue(state.dates.dateRange.start),
-    end: toDateValue(state.dates.dateRange.end),
-  }),
-  set: (value) => {
-    state.dates.dateRange.start = toDate(value.start);
-    state.dates.dateRange.end = toDate(value.end);
-  },
-});
-
-const initialState: ComplexDto = {
-  stringFields: {
-    stringMin1: undefined,
-    stringMin2: undefined,
-    stringMin5: undefined,
-    stringMax1: undefined,
-    stringMax2: undefined,
-    stringMax5: undefined,
-    regexLowercased: undefined,
-    regexUppercased: undefined,
-    email: undefined,
-    url: undefined,
-  },
-  dates: {
-    date: undefined,
-    dateMin: undefined,
-    dateMax: undefined,
-    dateRange: {
-      start: undefined,
-      end: undefined,
-    },
-    dateISO: undefined,
-  },
-};
-
-const state = reactive<ComplexDto>({ ...initialState });
-
-function fillInvalid() {
-  const invalidState: ComplexDto = {
-    stringFields: {
-      stringMin1: '',
-      stringMin2: 'A',
-      stringMin5: 'AB',
-      stringMax1: 'AB',
-      stringMax2: 'ABC',
-      stringMax5: 'ABCDEFG',
-      regexLowercased: 'ABC',
-      regexUppercased: 'abc',
-      email: 'not-an-email',
-      url: 'not-a-url',
-    },
-    dates: {
-      date: undefined,
-      dateMin: new Date('1999-13-01'),
-      dateMax: new Date('3000-13-01'),
-      dateRange: {
-        start: undefined,
-        end: undefined,
-      },
-      dateISO: 'invalid-date',
-    },
-  };
-  Object.assign(state, invalidState);
-}
-
-function fillValid() {
-  const validState: ComplexDto = {
-    stringFields: {
-      stringMin1: 'A',
-      stringMin2: 'AB',
-      stringMin5: 'ABCDE',
-      stringMax1: 'A',
-      stringMax2: 'AB',
-      stringMax5: 'ABCDE',
-      regexLowercased: 'abc',
-      regexUppercased: 'ABC',
-      email: 'test@example.com',
-      url: 'https://example.com',
-    },
-    dates: {
-      date: new Date('2024-01-01'),
-      dateMin: new Date('2025-01-01'),
-      dateMax: new Date('2020-01-01'),
-      dateRange: {
-        start: new Date(),
-        end: new Date(Date.now() + 7 * 24 * 60 * 60 * 1000),
-      },
-      dateISO: '2024-01-01',
-    },
-  };
-  Object.assign(state, validState);
-}
-
-function resetForm() {
-  Object.assign(state, initialState);
-  result.value = null;
-}
-
-async function onSubmit(event: FormSubmitEvent<ComplexData>) {
-  result.value = null;
-  const parsed = await complexSchema.safeParseAsync(event.data);
-  result.value = parsed.success ? { ok: true, errors: [] } : { ok: false, errors: parsed.error.issues };
-}
-
-async function onError(event: FormErrorEvent) {
-  if (event?.errors?.[0]?.id) {
-    const element = document.getElementById(event.errors[0].id);
-    element?.focus();
-    element?.scrollIntoView({ behavior: 'smooth', block: 'center' });
-  }
-}
-
-definePageMeta({ layout: 'logged-in' });
+const { t } = useI18n();
+const categories = [
+  { value: 'string', sections: makeStringSections(() => t('page.complexValidation.overrideEmail')) },
+  { value: 'number', sections: numberSections },
+  { value: 'date', sections: dateSections },
+  { value: 'collection', sections: collectionSections },
+  { value: 'file', sections: fileSections },
+  { value: 'other', sections: otherSections },
+];
+const items = computed(() =>
+  categories.map((category) => ({
+    ...category,
+    label: t('page.complexValidation.tabs.' + category.value),
+  })),
+);
 </script>

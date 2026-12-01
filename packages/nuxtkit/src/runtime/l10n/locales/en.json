@@ -4,113 +4,93 @@
       "generic": "Something went wrong"
     },
     "zod": {
-      "units": {
-        "string": {
-          "singular": "character",
-          "few": "characters",
-          "many": "characters",
-          "verb": "have"
+      "language": "en",
+      "empty": "Fill in this field.",
+      "invalid": "Check the value and try again.",
+      "integer": "Enter a whole number.",
+      "selection": "Choose one of the available options.",
+      "entries": "Check the entries and try again.",
+      "format": {
+        "invalid": "Enter a value in the expected format.",
+        "email": "Enter a valid email address.",
+        "url": "Enter a valid web address.",
+        "date": "Enter a valid date.",
+        "time": "Enter a valid time.",
+        "datetime": "Enter a valid date and time.",
+        "duration": "Enter a valid duration.",
+        "identifier": "Enter a valid identifier.",
+        "e164": "Enter a phone number with its country code.",
+        "starts_with": "Start with “{prefix}”.",
+        "ends_with": "End with “{suffix}”.",
+        "includes": "Include “{includes}”."
+      },
+      "length": {
+        "minimum": {
+          "one": "Enter at least {count} character.",
+          "other": "Enter at least {count} characters."
         },
-        "file": {
-          "singular": "byte",
-          "few": "bytes",
-          "many": "bytes",
-          "verb": "have"
+        "maximum": {
+          "one": "Enter at most {count} character.",
+          "other": "Enter at most {count} characters."
         },
-        "array": {
-          "singular": "item",
-          "few": "items",
-          "many": "items",
-          "verb": "have"
+        "above": {
+          "one": "Enter more than {count} character.",
+          "other": "Enter more than {count} characters."
         },
-        "set": {
-          "singular": "item",
-          "few": "items",
-          "many": "items",
-          "verb": "have"
+        "below": {
+          "one": "Enter fewer than {count} character.",
+          "other": "Enter fewer than {count} characters."
+        },
+        "exact": {
+          "one": "Enter exactly {count} character.",
+          "other": "Enter exactly {count} characters."
         }
       },
-      "nouns": {
-        "regex": "regular expression",
-        "email": "email address",
-        "url": "URL",
-        "emoji": "emoji",
-        "uuid": "UUID",
-        "uuidv4": "UUIDv4",
-        "uuidv6": "UUIDv6",
-        "nanoid": "nanoid",
-        "guid": "GUID",
-        "cuid": "cuid",
-        "cuid2": "cuid2",
-        "ulid": "ULID",
-        "xid": "XID",
-        "ksuid": "KSUID",
-        "datetime": "date and time in ISO format",
-        "date": "date in ISO format",
-        "time": "time in ISO format",
-        "duration": "duration in ISO format",
-        "ipv4": "IPv4 address",
-        "ipv6": "IPv6 address",
-        "cidrv4": "IPv4 range",
-        "cidrv6": "IPv6 range",
-        "base64": "base64 encoded string",
-        "base64url": "base64url encoded string",
-        "json_string": "JSON formatted string",
-        "e164": "E.164 formatted number",
-        "jwt": "JWT",
-        "template_literal": "input"
-      },
-      "invalid": "Invalid value.",
-      "empty": "Cannot be empty.",
-      "invalid_value": {
-        "single": "Use the value {value}.",
-        "one_of": "Select one of the options: {values}."
-      },
-      "date": {
-        "exact": "Must be exactly {date}.",
-        "min": {
-          "inclusive": "Must be on or after {date}.",
-          "exclusive": "Must be after {date}."
+      "items": {
+        "minimum": {
+          "one": "Enter at least {count} item.",
+          "other": "Enter at least {count} items."
         },
-        "max": {
-          "inclusive": "Must be on or before {date}.",
-          "exclusive": "Must be before {date}."
+        "maximum": {
+          "one": "Enter at most {count} item.",
+          "other": "Enter at most {count} items."
+        },
+        "above": {
+          "one": "Enter more than {count} item.",
+          "other": "Enter more than {count} items."
+        },
+        "below": {
+          "one": "Enter fewer than {count} item.",
+          "other": "Enter fewer than {count} items."
+        },
+        "exact": {
+          "one": "Enter exactly {count} item.",
+          "other": "Enter exactly {count} items."
         }
       },
-      "size": {
-        "exact": "Must be exactly {count} {unit}.",
-        "min": {
-          "inclusive": "At least {count} {unit}.",
-          "exclusive": "Greater than {count} {unit}."
-        },
-        "max": {
-          "inclusive": "At most {count} {unit}.",
-          "exclusive": "Less than {count} {unit}."
-        }
+      "file": {
+        "type": "Choose a supported file type.",
+        "minimum": "Choose a file at least {size} in size.",
+        "maximum": "Choose a file no larger than {size}.",
+        "above": "Choose a file larger than {size}.",
+        "below": "Choose a file smaller than {size}.",
+        "exact": "Choose a file exactly {size} in size."
       },
       "value": {
-        "exact": "Must be exactly {count}.",
-        "min": {
-          "inclusive": "The minimum value is {count}.",
-          "exclusive": "Must be greater than {count}."
-        },
-        "max": {
-          "inclusive": "The maximum value is {count}.",
-          "exclusive": "Must be less than {count}."
-        }
+        "minimum": "Enter a value of at least {value}.",
+        "maximum": "Enter a value of at most {value}.",
+        "above": "Enter a value greater than {value}.",
+        "below": "Enter a value less than {value}.",
+        "exact": "Enter exactly {value}."
       },
-      "format": {
-        "starts_with": "Must start with “{prefix}”.",
-        "ends_with": "Must end with “{suffix}”.",
-        "includes": "Must contain “{includes}”.",
-        "regex": "Invalid format.",
-        "generic": "Invalid {noun} format."
+      "date": {
+        "minimum": "Choose {date} or a later date.",
+        "maximum": "Choose {date} or an earlier date.",
+        "above": "Choose a date after {date}.",
+        "below": "Choose a date before {date}.",
+        "exact": "Choose {date}."
       },
-      "multiple_of": "Must be a multiple of {divisor}.",
-      "unrecognized_keys": "Unknown items: {keys}.",
-      "invalid_key": "Invalid item in {origin}.",
-      "invalid_union": "Invalid value.",
-      "invalid_element": "Invalid value in {origin}."
+      "multiple_of": "Enter a multiple of {divisor}."
     },
     "ui": {
       "language": "Language",

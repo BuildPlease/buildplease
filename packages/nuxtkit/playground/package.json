@@ -7,7 +7,7 @@
     "clean": "nuxi cleanup",
     "dev": "nuxi dev",
     "generate": "nuxi generate",
-    "typecheck": "vue-tsc --noEmit"
+    "typecheck": "vue-tsc --build --noEmit"
   },
   "dependencies": {
     "@internationalized/date": "3.12.4",
