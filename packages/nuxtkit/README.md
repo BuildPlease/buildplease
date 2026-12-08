@@ -1,6 +1,6 @@
 # @buildplease/nuxtkit
 
-NuxtKit provides fundamental & usefull utilities and integrations for Nuxt applications.
+NuxtKit provides utilities and integrations for Nuxt applications.
 
 ## Features
 
