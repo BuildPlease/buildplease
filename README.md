@@ -1,6 +1,8 @@
 <div align="center">
   <h1>BuildPlease</h1>
   <p><strong>A TypeScript application framework for Node.js and the browser, with its development tooling</strong></p>
+  <p>Backend and frontend artifacts are fundamentally different by nature.<br>
+  BuildPlease does not try to hide that difference — it gives both the same foundation, and lets them diverge only where they truly must.</p>
   <p>
     <img alt="TypeScript" src="https://img.shields.io/badge/TypeScript-3178C6?logo=typescript&logoColor=white">
     <img alt="Node.js" src="https://img.shields.io/badge/Node.js-5FA04E?logo=nodedotjs&logoColor=white">
@@ -12,10 +14,9 @@
   </p>
 </div>
 
-Backend and frontend artifacts are fundamentally different by nature.
-BuildPlease does not try to hide that difference — it gives both the same foundation, and lets them diverge only where they truly must.
-
 ## 📦 Packages
+
+**Prerequisites:** [Node.js](https://nodejs.org) and [pnpm](https://pnpm.io)
 
 | Package                         | What it is                                         | Install                                          |
 | ------------------------------- | -------------------------------------------------- | ------------------------------------------------ |
