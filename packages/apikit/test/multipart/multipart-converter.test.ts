@@ -1,8 +1,7 @@
 import fastifyMultipart, { type MultipartValue } from '@fastify/multipart';
+import { MultipartConverterImpl } from '@src-internal/multipart/multipart-converter';
 import Fastify, { type FastifyInstance } from 'fastify';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
-
-import { MultipartConverterImpl } from '@src-internal/multipart/multipart-converter';
 
 const CONVERT_URL = '/convert';
 

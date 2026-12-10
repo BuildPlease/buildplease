@@ -1,7 +1,7 @@
+import { RandomValueGeneratorImpl } from '@src-internal/random-value/random-value-generator';
 import { describe, expect, it } from 'vitest';
 
 import { RANDOM_VALUE_GENERATOR_LIMITS } from '@/random-value/random-value-generator';
-import { RandomValueGeneratorImpl } from '@src-internal/random-value/random-value-generator';
 
 describe('RandomValueGenerator', () => {
   const generator = new RandomValueGeneratorImpl();

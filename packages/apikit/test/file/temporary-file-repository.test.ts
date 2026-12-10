@@ -4,12 +4,12 @@ import path from 'node:path';
 
 import { ScopeController } from '@buildplease/core';
 import { type Logger, LoggerImpl } from '@buildplease/core/node';
+import { FileAssembly } from '@src-internal/di/assemblies/file';
+import { TemporaryFileRepositoryImpl } from '@src-internal/file/temporary-file-repository';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { type TemporaryFileRepository, FormatType } from '@/file';
 import { Symbols } from '@/symbols';
-import { FileAssembly } from '@src-internal/di/assemblies/file';
-import { TemporaryFileRepositoryImpl } from '@src-internal/file/temporary-file-repository';
 
 describe('TemporaryFileRepository', () => {
   let outerDirectory: string;

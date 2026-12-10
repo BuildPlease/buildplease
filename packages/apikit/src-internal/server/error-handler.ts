@@ -70,7 +70,8 @@ function makeErrorResponse(error: ServerError): ApiError {
     statusCode < SERVER_ERROR_STATUS_MIN && isFastifyError(error) && error.code
       ? FastifyErrorCodePaths[error.code]
       : undefined;
-  const fallbackPath = statusCode >= SERVER_ERROR_STATUS_MIN ? 'Server.INTERNAL_SERVER_ERROR' : CLIENT_ERROR_FALLBACK_PATH;
+  const fallbackPath =
+    statusCode >= SERVER_ERROR_STATUS_MIN ? 'Server.INTERNAL_SERVER_ERROR' : CLIENT_ERROR_FALLBACK_PATH;
   const response = ApiErrorFactory.make(codePath ?? HttpStatusCodePaths[statusCode] ?? fallbackPath);
 
   if (response.statusCode === statusCode) return response;

@@ -98,7 +98,12 @@ export abstract class HttpClient<Client = unknown> {
     request: HttpRequest<unknown, Client>,
     options?: HttpRequestOptions,
   ): Promise<HttpRequestOptions> {
-    const resolvedOptions = this.mergeRequestOptions(DEFAULT_REQUEST_OPTIONS, this.requestOptions, request.options, options);
+    const resolvedOptions = this.mergeRequestOptions(
+      DEFAULT_REQUEST_OPTIONS,
+      this.requestOptions,
+      request.options,
+      options,
+    );
 
     return this.mergeRequestOptions(await this.requestInterceptorPipeline.intercept(resolvedOptions));
   }

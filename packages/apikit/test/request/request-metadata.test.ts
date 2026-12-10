@@ -1,7 +1,7 @@
+import requestMetadataPlugin from '@src-internal/server/plugins/request-metadata';
 import Fastify from 'fastify';
 import { describe, expect, it } from 'vitest';
 
-import requestMetadataPlugin from '@src-internal/server/plugins/request-metadata';
 import { makeServerPluginOptionsFixture } from '#test/fixtures/server/server-plugin-options';
 
 describe('Request metadata', () => {
