@@ -5,6 +5,7 @@ import { Readable } from 'node:stream';
 import { pipeline as pipelineAsync } from 'node:stream/promises';
 
 import { type Logger, createDirectoryAsync, removePathAsync, resolveDirectoryAsync } from '@buildplease/core/node';
+import { FrameworkIdentity } from '@buildplease/identity';
 import { inject, injectable } from 'inversify';
 
 import type { FormatType, TemporaryFileRepository } from '@/file';
@@ -20,7 +21,7 @@ export class TemporaryFileRepositoryImpl implements TemporaryFileRepository {
     @inject(Symbols.DI.Logging.Logger)
     private readonly logger: Logger,
   ) {
-    this.rootDir = fs.mkdtempSync(path.resolve(os.tmpdir(), 'buildplease-apikit-'));
+    this.rootDir = fs.mkdtempSync(path.resolve(os.tmpdir(), `${FrameworkIdentity.name}-apikit-`));
   }
 
   get rootDirectory(): string {

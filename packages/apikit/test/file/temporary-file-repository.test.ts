@@ -4,6 +4,7 @@ import path from 'node:path';
 
 import { ScopeController } from '@buildplease/core';
 import { type Logger, LoggerImpl } from '@buildplease/core/node';
+import { FrameworkIdentity } from '@buildplease/identity';
 import { FileAssembly } from '@src-internal/di/assemblies/file';
 import { TemporaryFileRepositoryImpl } from '@src-internal/file/temporary-file-repository';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
@@ -33,6 +34,7 @@ describe('TemporaryFileRepository', () => {
     const file = await repository.save('cover', Buffer.from('content'), new FormatType('txt'), 'request');
 
     expect(path.dirname(rootDirectory)).toBe(outerDirectory);
+    expect(path.basename(rootDirectory).startsWith(`${FrameworkIdentity.name}-apikit-`)).toBe(true);
     expect(other.rootDirectory).not.toBe(rootDirectory);
 
     await repository.close();
