@@ -1,7 +1,6 @@
 import type { Identity } from '@buildplease/core';
-
-import type { HttpRequestInterceptor } from './http-request-interceptor';
-import type { HttpRequestOptions } from './http-request-options';
+import type { HttpRequestInterceptor } from '@neutral/networking/http-request-interceptor';
+import type { HttpRequestOptions } from '@neutral/networking/http-request-options';
 
 export class HttpRequestInterceptorPipeline {
   private readonly interceptors: readonly HttpRequestInterceptor[];

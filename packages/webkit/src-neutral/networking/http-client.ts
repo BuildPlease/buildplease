@@ -1,28 +1,28 @@
-import { CanceledError, NetworkError, TimeoutError, UnknownError } from '@buildplease/core';
-
-import { type AsyncQueue, AsyncQueueImpl } from './async-queue';
-import { HttpError } from './http-error';
-import type { HttpErrorInterceptor } from './http-error-interceptor';
-import type { HttpRequest } from './http-request';
-import type { HttpRequestInterceptor } from './http-request-interceptor';
-import { HttpRequestInterceptorPipeline } from './http-request-interceptor-pipeline';
-import type { HttpRequestOptions } from './http-request-options';
+import { CanceledError, ConversionError, NetworkError, TimeoutError, UnknownError } from '@buildplease/core';
+import { AsyncQueue } from '@internal/neutral/networking/async-queue';
+import { HttpRequestInterceptorPipeline } from '@internal/neutral/networking/http-request-interceptor-pipeline';
+import { HttpError } from '@neutral/networking/http-error';
+import type { HttpErrorInterceptor } from '@neutral/networking/http-error-interceptor';
+import type { HttpRequest } from '@neutral/networking/http-request';
+import type { HttpRequestInterceptor } from '@neutral/networking/http-request-interceptor';
+import type { HttpRequestOptions } from '@neutral/networking/http-request-options';
 
 const DEFAULT_REQUEST_OPTIONS: HttpRequestOptions = {
-  credentials: true,
+  credentials: 'same-origin',
   headers: {},
 };
 
 export interface HttpClientOptions {
   /**
-   * Default options applied to every request before interceptors and request-specific options.
+   * Client defaults applied before request-specific and caller options.
    *
-   * @default {}
+   * @default { credentials: 'same-origin', headers: {} }
    */
   readonly requestOptions?: HttpRequestOptions;
 
   /**
-   * Interceptors applied to every request in registration order.
+   * Interceptors applied in registration order after all request options are merged.
+   * An interceptor may override resolved options.
    *
    * @default []
    */
@@ -30,33 +30,24 @@ export interface HttpClientOptions {
 
   /** Optional interceptor applied to errors produced by secured HTTP resources. */
   readonly errorInterceptor?: HttpErrorInterceptor;
-
-  /**
-   * Queue used to execute requests.
-   *
-   * @default `AsyncQueueImpl` in `parallel` mode
-   */
-  readonly asyncQueue?: AsyncQueue;
 }
 
-export abstract class HttpClient {
+export abstract class HttpClient<Client = unknown> {
   private readonly requestOptions: HttpRequestOptions;
   private readonly requestInterceptorPipeline: HttpRequestInterceptorPipeline;
   private readonly errorInterceptor?: HttpErrorInterceptor;
-  public readonly asyncQueue: AsyncQueue;
+  private readonly queue = new AsyncQueue();
 
   public constructor(options: HttpClientOptions = {}) {
     this.requestOptions = options.requestOptions ?? {};
     this.requestInterceptorPipeline = new HttpRequestInterceptorPipeline(options.requestInterceptors);
     this.errorInterceptor = options.errorInterceptor;
-    this.asyncQueue = options.asyncQueue ?? new AsyncQueueImpl();
   }
 
-  public execute<Output>(request: HttpRequest<Output>, options?: HttpRequestOptions): Promise<Output> {
-    return this.asyncQueue.execute(async () => {
-      const requestOptions = await this.makeRequestOptions(request, options);
-
+  public execute<Output>(request: HttpRequest<Output, Client>, options?: HttpRequestOptions): Promise<Output> {
+    return this.queue.execute(async () => {
       try {
+        const requestOptions = await this.makeRequestOptions(request, options);
         const client = this.createClient(requestOptions);
         return await request.execute(client);
       } catch (error) {
@@ -75,7 +66,7 @@ export abstract class HttpClient {
     };
 
     if (resolution === 'interrupt') {
-      await this.asyncQueue.interrupt(handle);
+      await this.queue.interrupt(handle);
     } else {
       await handle();
     }
@@ -83,11 +74,12 @@ export abstract class HttpClient {
     throw new CanceledError({ cause: error });
   }
 
-  protected abstract createClient(options: HttpRequestOptions): unknown;
+  protected abstract createClient(options: HttpRequestOptions): Client;
 
   protected normalizeError(error: unknown): Error {
     if (
       error instanceof HttpError ||
+      error instanceof ConversionError ||
       error instanceof NetworkError ||
       error instanceof TimeoutError ||
       error instanceof CanceledError ||
@@ -103,25 +95,29 @@ export abstract class HttpClient {
   }
 
   private async makeRequestOptions(
-    request: HttpRequest<unknown>,
+    request: HttpRequest<unknown, Client>,
     options?: HttpRequestOptions,
   ): Promise<HttpRequestOptions> {
-    let result = this.mergeRequestOptions(DEFAULT_REQUEST_OPTIONS, this.requestOptions);
-    result = await this.requestInterceptorPipeline.intercept(result);
-    result = this.mergeRequestOptions(result, request.options);
-    result = this.mergeRequestOptions(result, options);
-    return result;
+    const resolvedOptions = this.mergeRequestOptions(DEFAULT_REQUEST_OPTIONS, this.requestOptions, request.options, options);
+
+    return this.mergeRequestOptions(await this.requestInterceptorPipeline.intercept(resolvedOptions));
   }
 
-  private mergeRequestOptions(base: HttpRequestOptions, override?: HttpRequestOptions): HttpRequestOptions {
-    if (!override) return base;
+  private mergeRequestOptions(...layers: readonly (HttpRequestOptions | undefined)[]): HttpRequestOptions {
+    const headers = new Headers();
+    let credentials: HttpRequestOptions['credentials'];
+
+    for (const layer of layers) {
+      credentials = layer?.credentials ?? credentials;
+
+      for (const [name, value] of Object.entries(layer?.headers ?? {})) {
+        headers.set(name, value);
+      }
+    }
 
     return {
-      credentials: override.credentials ?? base.credentials,
-      headers: {
-        ...base.headers,
-        ...override.headers,
-      },
+      credentials: credentials,
+      headers: Object.fromEntries(headers),
     };
   }
 }

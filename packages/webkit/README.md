@@ -10,24 +10,21 @@ pnpm add @buildplease/core @buildplease/webkit
 
 ## Configuration
 
-Define `environment.config.ts`:
+Define `environment.config.ts` with the sources of `@buildplease/core`:
 
 ```ts
-import { defineSource, defineWebKitConfig } from '@buildplease/webkit/node';
+import { defineSource, defineWebKitConfiguration } from '@buildplease/webkit/node';
 
-const from = defineSource();
+const from = defineSource({});
 
-export default defineWebKitConfig({
+export default defineWebKitConfiguration({
   public: {
     apiUrl: from.env('APP_API_URL'),
-  },
-  private: {
-    apiToken: from.env('APP_API_TOKEN'),
+    cookieName: from.static('session'),
+    locale: from.env('APP_LOCALE').default('en'),
   },
 });
 ```
-
-## ENV configuration
 
 Run before the application's framework build:
 
@@ -36,42 +33,30 @@ webkit build
 webkit build --env-file .env.production
 ```
 
-WebKit generates `.webkit/public.mjs`, `.webkit/private.mjs` and their `.d.mts` declarations. Public ENV values are resolved at build time. Private values are not embedded; the hosting framework supplies them at runtime.
+`--dir` and `--env-file` resolve against the working directory. Variables already set in the process take precedence over the env file.
 
-Register imports in the application's `package.json`:
+WebKit generates `.webkit/public.mjs` and its `.d.mts` declaration. Public values are resolved at build time and ship to the browser. A blank variable counts as missing, and a missing value without a default fails the build.
+
+Register the import in the application's `package.json`:
 
 ```json
 {
   "imports": {
-    "#webkit/public": "./.webkit/public.mjs",
-    "#webkit/private": "./.webkit/private.mjs"
+    "#webkit/public": "./.webkit/public.mjs"
   }
 }
 ```
 
-## Browser runtime
+## Runtime
+
+The same startup runs in the browser and on the server:
 
 ```ts
-import { WebKitApplication } from '@buildplease/webkit/browser';
+import { WebKitApplication } from '@buildplease/webkit';
 import { appAssembly } from './app';
 
 const runtime = await WebKitApplication.run({
-  hooks: {
-    assemblies: () => [...appAssembly()],
-  },
-});
-```
-
-## Node runtime
-
-```ts
-import { WebKitApplication } from '@buildplease/webkit/node';
-import { appAssembly } from './app';
-
-const runtime = await WebKitApplication.run({
-  hooks: {
-    assemblies: () => [...appAssembly()],
-  },
+  assemblies: [...appAssembly()],
 });
 ```
 
@@ -80,7 +65,6 @@ const runtime = await WebKitApplication.run({
 - dependency injection and application assemblies
 - asynchronous operations and remote resources
 - HTTP requests, interception, and error handling
-- shared web models and localization resources
 
 ## License
 

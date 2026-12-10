@@ -1,17 +1,20 @@
 import { type AsyncOperation, ConversionError } from '@buildplease/core';
+import type { HttpClient } from '@neutral/networking/http-client';
+import type { HttpRequestOptions } from '@neutral/networking/http-request-options';
+import type { RemoteEndpoint } from '@neutral/networking/remote-endpoint';
 import { injectable, unmanaged } from 'inversify';
 
-import type { HttpClient } from './http-client';
-import type { HttpRequestOptions } from './http-request-options';
-import type { RemoteEndpoint } from './remote-endpoint';
-
 @injectable()
-export abstract class RemoteResource<Input, Output> implements AsyncOperation<Input, Output, HttpRequestOptions> {
+export abstract class RemoteResource<Input, Output, Client = unknown> implements AsyncOperation<
+  Input,
+  Output,
+  HttpRequestOptions
+> {
   protected constructor(
     @unmanaged()
-    protected readonly endpoint: RemoteEndpoint<Input, unknown, Output, unknown>,
+    protected readonly endpoint: RemoteEndpoint<Input, unknown, Output, unknown, Client>,
     @unmanaged()
-    protected readonly httpClient: HttpClient,
+    protected readonly httpClient: HttpClient<Client>,
   ) {}
 
   public async execute(input: Input, options?: HttpRequestOptions): Promise<Output> {
@@ -29,6 +32,8 @@ export abstract class RemoteResource<Input, Output> implements AsyncOperation<In
     try {
       return await convert();
     } catch (error) {
+      if (error instanceof ConversionError) throw error;
+
       throw new ConversionError({ cause: error });
     }
   }

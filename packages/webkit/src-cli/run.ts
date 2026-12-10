@@ -1,16 +1,19 @@
 import { existsSync, statSync } from 'node:fs';
 import { resolve } from 'node:path';
 
-import { generateWebKit } from '@internal/node/generator/generate-webkit';
-import type { WebKitConfigDefinition } from '@neutral/configuration';
+import { createPublicConfigurationModule } from '@internal/node/configuration/create-public-configuration-module';
+import { isWebKitConfiguration } from '@internal/node/configuration/is-webkit-configuration';
+import type { WebKitConfiguration } from '@node/configuration';
 import { createJiti } from 'jiti';
+
+const CONFIGURATION_FILE = 'environment.config.ts';
 
 const HELP = [
   'Usage:',
   '  webkit build [--dir <directory>] [--env-file <file>]',
   '',
   'Commands:',
-  '  build   Generate separate public/private modules and TypeScript declarations.',
+  '  build   Generate the public configuration module and its TypeScript declaration.',
   '',
   'No run command. Build inputs come from the environment of this process.',
 ].join('\n');
@@ -29,24 +32,27 @@ export async function runMain(argv: readonly string[]): Promise<number> {
   if (command !== 'build') throw new Error(`${HELP}\nUnknown command "${command}".`);
 
   const options = parseBuildOptions(argv.slice(1));
-  const definitionPath = resolve(options.dir, 'environment.config.ts');
-  if (!existsSync(definitionPath) || !statSync(definitionPath).isFile()) {
-    throw new Error(`Missing environment definition: ${definitionPath}`);
-  }
+  if (options.envFile) process.loadEnvFile(options.envFile);
 
-  const jiti = createJiti(options.dir, {
+  const configuration = await loadConfiguration(options.dir);
+  const result = await createPublicConfigurationModule({ dir: options.dir, configuration: configuration });
+  process.stdout.write(`Generated ${result.outputDir}\n`);
+  return 0;
+}
+
+async function loadConfiguration(dir: string): Promise<WebKitConfiguration> {
+  const path = resolve(dir, CONFIGURATION_FILE);
+  if (!existsSync(path) || !statSync(path).isFile()) throw new Error(`Missing configuration file: ${path}`);
+
+  const jiti = createJiti(dir, {
     interopDefault: true,
     extensions: ['.ts'],
     tsconfigPaths: true,
   });
-  const definition: unknown = await jiti.import(definitionPath, { default: true });
-  if (!isEnvironmentDefinition(definition)) {
-    throw new Error(`Invalid environment definition: ${definitionPath}`);
-  }
+  const configuration: unknown = await jiti.import(path, { default: true });
+  if (!isWebKitConfiguration(configuration)) throw new Error(`Invalid configuration: ${path}`);
 
-  const result = generateWebKit({ ...options, definition: definition });
-  process.stdout.write(`Generated ${result.outputDir}\n`);
-  return 0;
+  return configuration;
 }
 
 function parseBuildOptions(args: readonly string[]): BuildOptions {
@@ -67,40 +73,9 @@ function parseBuildOptions(args: readonly string[]): BuildOptions {
     if (option === '--dir') {
       dir = resolve(process.cwd(), value);
     } else {
-      envFile = value;
+      envFile = resolve(process.cwd(), value);
     }
   }
 
   return { dir: dir, envFile: envFile };
-}
-
-function isEnvironmentDefinition(value: unknown): value is WebKitConfigDefinition {
-  return isRecord(value) && isEnvironmentFields(value.public) && isEnvironmentFields(value.private);
-}
-
-function isEnvironmentFields(value: unknown): boolean {
-  if (!isRecord(value)) return false;
-
-  return Object.values(value).every((field) => {
-    if (!isRecord(field)) return false;
-
-    if (field.source === 'env') {
-      return (
-        typeof field.name === 'string' &&
-        field.name.trim().length > 0 &&
-        (field.fallback === undefined || typeof field.fallback === 'string')
-      );
-    }
-
-    return isEnvironmentFields(field);
-  });
-}
-
-function isRecord(value: unknown): value is Record<string, unknown> {
-  if (typeof value !== 'object' || value === null || Array.isArray(value)) {
-    return false;
-  }
-
-  const prototype: unknown = Object.getPrototypeOf(value);
-  return prototype === Object.prototype || prototype === null;
 }

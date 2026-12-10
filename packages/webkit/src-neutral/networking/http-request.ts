@@ -1,10 +1,10 @@
-import type { HttpRequestOptions } from './http-request-options';
+import type { HttpRequestOptions } from '@neutral/networking/http-request-options';
 
-export interface HttpRequest<Output> {
+export interface HttpRequest<Output, Client = unknown> {
   /**
    * Executes the request using the client created by the configured HTTP client.
    */
-  readonly execute: (client: unknown) => Promise<Output>;
+  execute(client: Client): Promise<Output>;
 
   /**
    * Options applied specifically to this request.
@@ -15,15 +15,17 @@ export interface HttpRequest<Output> {
 }
 
 /**
- * Creates a transport-typed HTTP request while keeping the transport type internal
- * to the request implementation.
+ * @description Creates an HTTP request that runs on the client type it is defined for.
+ * @param execute - Executes the request with the client.
+ * @param options - Options applied specifically to this request.
+ * @returns HTTP request.
  */
 export function defineHttpRequest<Client, Output>(
   execute: (client: Client) => Promise<Output>,
   options?: HttpRequestOptions,
-): HttpRequest<Output> {
+): HttpRequest<Output, Client> {
   return {
-    execute: (client: unknown) => execute(client as Client),
+    execute: execute,
     options: options,
   };
 }

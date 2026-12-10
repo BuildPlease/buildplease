@@ -1,11 +1,18 @@
+/**
+ * @description Whether a request sends browser credentials such as cookies, as in fetch.
+ */
+export type HttpRequestCredentials = 'include' | 'same-origin' | 'omit';
+
 export interface HttpRequestOptions {
   /**
-   * Whether browser credentials such as cookies should be included with the request,
-   * including cross-origin requests.
+   * Fetch credentials policy for browser-managed credentials and Set-Cookie:
+   * `include` allows cross-origin credentials, `same-origin` only same-origin,
+   * `omit` disables them. Browser cookie and CORS policies still apply.
+   * Explicit headers are not removed by this option.
    *
-   * @default true
+   * @default 'same-origin'
    */
-  readonly credentials?: boolean;
+  readonly credentials?: HttpRequestCredentials;
 
   /**
    * Headers included with the request.
