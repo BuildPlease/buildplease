@@ -1,10 +1,11 @@
 import type { Logger } from '@buildplease/core/node';
-import { InternalSymbols } from '@src-internal/symbols';
 import { inject, injectable, multiInject, optional } from 'inversify';
 
+import type { ConfigurationController } from '@/configuration';
 import type {
-  NotificationChannel,
+  NotificationChannelController,
   NotificationChannelRequest,
+  NotificationConfig,
   NotificationController,
   NotificationDeliveryResult,
   NotificationRequest,
@@ -13,21 +14,26 @@ import type {
 } from '@/notification';
 import { Symbols } from '@/symbols';
 
-import type { NotificationChannelController } from './notification-channel-controller';
+import { TelegramNotificationChannelController } from './channels/telegram-notification-channel-controller';
 import { NOTIFICATION_LOG_PREFIX } from './notification-log';
 
 @injectable()
 export class NotificationControllerImpl implements NotificationController {
-  private readonly channelControllers: ReadonlyMap<NotificationChannel, NotificationChannelController>;
+  private readonly channelControllers: ReadonlyMap<string, NotificationChannelController>;
 
   public constructor(
-    @multiInject(InternalSymbols.DI.Notification.ChannelController)
+    @inject(Symbols.DI.Configuration.Controller)
+    configuration: ConfigurationController,
+    @multiInject(Symbols.DI.Notification.ChannelController)
     @optional()
     channelControllers: readonly NotificationChannelController[] | undefined,
     @inject(Symbols.DI.Logging.Logger)
     private readonly logger: Logger,
   ) {
-    this.channelControllers = makeChannelControllerMap(channelControllers ?? []);
+    this.channelControllers = makeChannelControllerMap([
+      ...makeBuiltInChannelControllers(configuration.notification),
+      ...(channelControllers ?? []),
+    ]);
   }
 
   public async send(request: NotificationRequest, options: NotificationSendOptions = {}): Promise<NotificationResult> {
@@ -47,19 +53,8 @@ export class NotificationControllerImpl implements NotificationController {
     request: NotificationChannelRequest,
     throwOnFailure: boolean,
   ): Promise<NotificationDeliveryResult> {
-    const failedResult: NotificationDeliveryResult = {
-      channel: request.type,
-      status: 'failed',
-    };
-
     try {
-      const controller = this.channelControllers.get(request.type);
-
-      if (!controller) {
-        throw new Error(`${NOTIFICATION_LOG_PREFIX} Channel "${request.type}" is unavailable.`);
-      }
-
-      await controller.send(request);
+      await this.getChannelController(request.type).send(request);
 
       return {
         channel: request.type,
@@ -75,15 +70,32 @@ export class NotificationControllerImpl implements NotificationController {
 
       if (throwOnFailure) throw error;
 
-      return failedResult;
+      return {
+        channel: request.type,
+        status: 'failed',
+      };
     }
   }
+
+  private getChannelController(channel: string): NotificationChannelController {
+    const controller = this.channelControllers.get(channel);
+
+    if (!controller) throw new Error(`${NOTIFICATION_LOG_PREFIX} Channel "${channel}" is unavailable.`);
+
+    return controller;
+  }
+}
+
+function makeBuiltInChannelControllers(configuration: NotificationConfig): readonly NotificationChannelController[] {
+  if (!configuration.enabled || !configuration.channels.telegram) return [];
+
+  return [new TelegramNotificationChannelController(configuration.channels.telegram)];
 }
 
 function makeChannelControllerMap(
   controllers: readonly NotificationChannelController[],
-): ReadonlyMap<NotificationChannel, NotificationChannelController> {
-  const map = new Map<NotificationChannel, NotificationChannelController>();
+): ReadonlyMap<string, NotificationChannelController> {
+  const map = new Map<string, NotificationChannelController>();
 
   for (const controller of controllers) {
     if (map.has(controller.channel)) {

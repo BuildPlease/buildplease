@@ -1,11 +1,48 @@
 import { LoggerImpl } from '@buildplease/core/node';
-import type { NotificationChannelController } from '@src-internal/notification/notification-channel-controller';
 import { NotificationControllerImpl } from '@src-internal/notification/notification-controller';
-import { describe, expect, it, vi } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 
-import { type NotificationChannelRequest, NotificationChannel } from '@/notification';
+import {
+  type NotificationChannelController,
+  type NotificationChannelRequest,
+  type NotificationConfig,
+  NotificationChannel,
+} from '@/notification';
+import { makeConfigurationControllerFixture } from '#test/fixtures/configuration/configuration-controller';
+
+const DISABLED_NOTIFICATION: NotificationConfig = { enabled: false };
 
 describe('NotificationController', () => {
+  afterEach(() => {
+    vi.unstubAllGlobals();
+  });
+
+  it('delivers through a channel registered by the application', async () => {
+    const send = vi.fn(async (): Promise<void> => {});
+    const controller = makeController([{ channel: 'chat', send: send }]);
+    const request = { type: 'chat', payload: { message: 'Message' } };
+
+    await expect(controller.send({ channels: [request] })).resolves.toEqual({
+      deliveries: [{ channel: 'chat', status: 'sent' }],
+    });
+    expect(send).toHaveBeenCalledWith(request);
+  });
+
+  it('builds the Telegram channel from the configuration', async () => {
+    const fetchMock = vi.fn(async () => new Response(null, { status: 200 }));
+    vi.stubGlobal('fetch', fetchMock);
+
+    const controller = makeController([], {
+      enabled: true,
+      channels: { telegram: { token: 'token', chatId: 'chat' } },
+    });
+
+    await expect(
+      controller.send({ channels: [{ type: NotificationChannel.Telegram, payload: { message: 'Message' } }] }),
+    ).resolves.toEqual({ deliveries: [{ channel: NotificationChannel.Telegram, status: 'sent' }] });
+    expect(fetchMock).toHaveBeenCalledOnce();
+  });
+
   it('delivers every requested channel and returns per-delivery results', async () => {
     const send = vi.fn(async (): Promise<void> => {});
     const controller = makeController([{ channel: NotificationChannel.Telegram, send: send }]);
@@ -91,8 +128,13 @@ describe('NotificationController', () => {
   });
 });
 
-function makeController(channels: readonly NotificationChannelController[]): NotificationControllerImpl {
-  return new NotificationControllerImpl(channels, new LoggerImpl({ enabled: false }));
+function makeController(
+  channels: readonly NotificationChannelController[],
+  notification: NotificationConfig = DISABLED_NOTIFICATION,
+): NotificationControllerImpl {
+  const configuration = makeConfigurationControllerFixture({ notification: notification });
+
+  return new NotificationControllerImpl(configuration, channels, new LoggerImpl({ enabled: false }));
 }
 
 function makeSequencedChannel(outcomes: readonly (Error | undefined)[]): NotificationChannelController {

@@ -1,24 +1,25 @@
 import {
   type ConfigurationBinding,
+  type ConfigurationContract,
+  type ConfigurationInputFromSchema,
+  type ConfigurationSchema,
   type ResolveConfigurationOptions,
   resolveConfiguration,
   resolveConfigurationBinding,
 } from '@buildplease/core/node';
 
-import type { ApiKitConfig } from '@/configuration/config';
-import {
-  BasicAuthConfiguration,
-  CorsConfiguration,
-  EmailConfiguration,
-  HealthConfiguration,
-  I18nConfiguration,
-  LoggerConfiguration,
-  MetricsConfiguration,
-  MultipartConfiguration,
-  NotificationConfiguration,
-  ServerConfiguration,
-  StaticFilesConfiguration,
-} from '@/configuration/configs';
+import { BasicAuthConfiguration } from '@/basic-auth';
+import type { ApiKitConfig } from '@/configuration/apikit-config';
+import { CorsConfiguration } from '@/cors';
+import { EmailConfiguration } from '@/email';
+import { HealthConfiguration } from '@/health';
+import { I18nConfiguration } from '@/i18n';
+import { LoggerConfiguration } from '@/logger';
+import { MetricsConfiguration } from '@/metrics';
+import { MultipartConfiguration } from '@/multipart';
+import { NotificationConfiguration } from '@/notification';
+import { ServerConfiguration } from '@/server';
+import { StaticFilesConfiguration } from '@/static-files';
 
 import { loadBuild } from './load-build';
 import { loadSelectedEnvironmentConfig } from './load-selected-environment-config';
@@ -33,32 +34,47 @@ export async function initializeApiKitConfiguration(): Promise<void> {
     build: build,
     environment: environment,
   };
-  const configuration = await resolveApiKitConfigurations(input, resolveOptions);
+  const configurations = await resolveApiKitConfigurations(input, resolveOptions);
 
   global.apikit = {
     build: build,
     environment: environment,
-    ...configuration,
+    configurations: configurations,
   };
 }
 
 // MARK: - Private
 
-async function resolveApiKitConfigurations(config: ApiKitConfig['input'], options: ResolveConfigurationOptions) {
-  return {
-    serverConfig: await resolveConfiguration(ServerConfiguration, config.server, options),
-    loggerConfig: await resolveConfiguration(LoggerConfiguration, config.logger, options),
-    metricsConfig: await resolveConfiguration(MetricsConfiguration, config.metrics, options),
-    healthConfig: await resolveConfiguration(HealthConfiguration, config.health, options),
-    emailConfig: await resolveConfiguration(EmailConfiguration, config.email, options),
-    notificationConfig: await resolveConfiguration(NotificationConfiguration, config.notification, options),
-    i18nConfig: await resolveConfiguration(I18nConfiguration, config.i18n, options),
-    staticFilesConfig: await resolveConfiguration(StaticFilesConfiguration, config.staticFiles, options),
-    basicAuthConfig: await resolveConfiguration(BasicAuthConfiguration, config.basicAuth, options),
-    corsConfig: await resolveConfiguration(CorsConfiguration, config.cors, options),
-    multipartConfig: await resolveConfiguration(MultipartConfiguration, config.multipart, options),
-    configurations: await resolveExtensions(config.configurations, options),
-  };
+async function resolveApiKitConfigurations(
+  config: ApiKitConfig['input'],
+  options: ResolveConfigurationOptions,
+): Promise<ReadonlyMap<string, unknown>> {
+  const configurations = new Map<string, unknown>();
+
+  async function resolve<Output, Schema extends ConfigurationSchema>(
+    contract: ConfigurationContract<Output, Schema>,
+    input: ConfigurationInputFromSchema<Schema> | undefined,
+  ): Promise<void> {
+    configurations.set(contract.key, await resolveConfiguration(contract, input, options));
+  }
+
+  await resolve(ServerConfiguration, config.server);
+  await resolve(LoggerConfiguration, config.logger);
+  await resolve(MetricsConfiguration, config.metrics);
+  await resolve(HealthConfiguration, config.health);
+  await resolve(EmailConfiguration, config.email);
+  await resolve(NotificationConfiguration, config.notification);
+  await resolve(I18nConfiguration, config.i18n);
+  await resolve(StaticFilesConfiguration, config.staticFiles);
+  await resolve(BasicAuthConfiguration, config.basicAuth);
+  await resolve(CorsConfiguration, config.cors);
+  await resolve(MultipartConfiguration, config.multipart);
+
+  for (const [key, value] of await resolveExtensions(config.configurations, options)) {
+    configurations.set(key, value);
+  }
+
+  return configurations;
 }
 
 async function resolveExtensions(

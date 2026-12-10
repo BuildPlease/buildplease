@@ -1,33 +1,40 @@
-# @buildplease/webkit
+<div align="center">
+  <h1>@buildplease/webkit</h1>
+  <p>WebKit is the BuildPlease runtime and infrastructure kit for web applications.</p>
+  <hr>
+</div>
 
-WebKit is the BuildPlease runtime and infrastructure kit for web applications.
+<br>
 
 ## Installation
+
+[![Node.js](https://img.shields.io/badge/Node.js-%3E%3D20.12.0-5FA04E?logo=nodedotjs&logoColor=white)](https://nodejs.org/)
+
+WebKit requires Node.js `>=20.12.0` when installed in a Node.js environment.
 
 ```bash
 pnpm add @buildplease/core @buildplease/webkit
 ```
 
+<br>
+
 ## Configuration
 
-Define `environment.config.ts`:
+Define `environment.config.ts` with the sources of `@buildplease/core`:
 
 ```ts
-import { defineSource, defineWebKitConfig } from '@buildplease/webkit/node';
+import { defineSource, defineWebKitConfiguration } from '@buildplease/webkit/node';
 
-const from = defineSource();
+const from = defineSource({});
 
-export default defineWebKitConfig({
+export default defineWebKitConfiguration({
   public: {
     apiUrl: from.env('APP_API_URL'),
-  },
-  private: {
-    apiToken: from.env('APP_API_TOKEN'),
+    cookieName: from.static('session'),
+    locale: from.env('APP_LOCALE').default('en'),
   },
 });
 ```
-
-## ENV configuration
 
 Run before the application's framework build:
 
@@ -36,51 +43,44 @@ webkit build
 webkit build --env-file .env.production
 ```
 
-WebKit generates `.webkit/public.mjs`, `.webkit/private.mjs` and their `.d.mts` declarations. Public ENV values are resolved at build time. Private values are not embedded; the hosting framework supplies them at runtime.
+`--dir` and `--env-file` resolve against the working directory. Variables already set in the process take precedence over the env file.
 
-Register imports in the application's `package.json`:
+WebKit generates `.webkit/public.mjs` and its `.d.mts` declaration. Public values are resolved at build time and ship to the browser. A blank variable counts as missing, and a missing value without a default fails the build.
+
+Register the import in the application's `package.json`:
 
 ```json
 {
   "imports": {
-    "#webkit/public": "./.webkit/public.mjs",
-    "#webkit/private": "./.webkit/private.mjs"
+    "#webkit/public": "./.webkit/public.mjs"
   }
 }
 ```
 
-## Browser runtime
+<br>
+
+## Runtime
+
+The same startup runs in the browser and on the server:
 
 ```ts
-import { WebKitApplication } from '@buildplease/webkit/browser';
+import { WebKitApplication } from '@buildplease/webkit';
 import { appAssembly } from './app';
 
 const runtime = await WebKitApplication.run({
-  hooks: {
-    assemblies: () => [...appAssembly()],
-  },
+  assemblies: [...appAssembly()],
 });
 ```
 
-## Node runtime
-
-```ts
-import { WebKitApplication } from '@buildplease/webkit/node';
-import { appAssembly } from './app';
-
-const runtime = await WebKitApplication.run({
-  hooks: {
-    assemblies: () => [...appAssembly()],
-  },
-});
-```
+<br>
 
 ## Features
 
 - dependency injection and application assemblies
 - asynchronous operations and remote resources
 - HTTP requests, interception, and error handling
-- shared web models and localization resources
+
+<br>
 
 ## License
 

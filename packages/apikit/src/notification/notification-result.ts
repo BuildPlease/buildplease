@@ -1,9 +1,7 @@
-import type { NotificationChannel } from './notification-channel';
-
 export type NotificationDeliveryStatus = 'sent' | 'failed';
 
 export interface NotificationDeliveryResult {
-  readonly channel: NotificationChannel;
+  readonly channel: string;
   readonly status: NotificationDeliveryStatus;
 }
 

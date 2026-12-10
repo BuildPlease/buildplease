@@ -2,12 +2,11 @@ import { mkdtemp, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 
+import { runNodeBin } from '@src-cli/commands/run-bin';
+import { depCheck, format, formatFix } from '@src-cli/commands/tool-commands';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
-import { runNodeBin } from '@/commands/run-bin';
-import { depCheck, format, formatFix } from '@/commands/tool-commands';
-
-vi.mock('@/commands/run-bin', () => ({
+vi.mock('@src-cli/commands/run-bin', () => ({
   runNodeBin: vi.fn(async () => undefined),
 }));
 

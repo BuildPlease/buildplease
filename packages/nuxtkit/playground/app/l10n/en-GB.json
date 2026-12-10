@@ -3,7 +3,8 @@
     "email": "Email",
     "password": "Password",
     "login": "Login",
-    "copyright": "© {year} All rights reserved."
+    "copyright": "© {year} All rights reserved.",
+    "language": "Language"
   },
   "placeholder": {
     "email": "Your email",
@@ -14,36 +15,9 @@
     "complexValidation": "Form validation"
   },
   "operation": {
-    "label": {
-      "response": "Response",
-      "lifecycle": "Lifecycle",
-      "result": "Result"
-    },
-    "input": {
-      "delayMs": "Execution delay (ms)",
-      "startDelayMs": "Start delay (ms)"
-    },
     "action": {
       "testUnauthorized": "Test unauthorized operation (redirect)",
-      "testErrorNotifier": "Test error notifier",
-      "runHttpRequests": "Run HTTP requests"
-    },
-    "status": {
-      "idle": "Idle",
-      "running": "Running",
-      "success": "Success",
-      "error": "Error",
-      "canceled": "Canceled",
-      "waiting": "Waiting",
-      "unauthorized": "Unauthorized"
-    },
-    "preset": {
-      "allSuccess": "All successful",
-      "errorMiddle": "500: middle",
-      "unauthorizedFirst": "Unauthorized: first",
-      "unauthorizedMiddle": "Unauthorized: middle",
-      "unauthorizedLast": "Unauthorized: last",
-      "unauthorizedDelayed": "Unauthorized: delayed requests"
+      "testErrorNotifier": "Test error notifier"
     }
   },
   "page": {
@@ -62,10 +36,6 @@
       "sections": {
         "basicOperations": {
           "title": "Basic operations"
-        },
-        "httpRequests": {
-          "title": "HTTP Requests",
-          "description": "Run five secured HTTP requests and observe their lifecycle, responses and cancellation after an unauthorized response."
         }
       }
     },

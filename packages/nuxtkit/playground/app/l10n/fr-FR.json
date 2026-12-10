@@ -3,7 +3,8 @@
     "email": "E-mail",
     "password": "Mot de passe",
     "login": "Se connecter",
-    "copyright": "© {year} Tous droits réservés."
+    "copyright": "© {year} Tous droits réservés.",
+    "language": "Langue"
   },
   "placeholder": {
     "email": "Votre e-mail",
@@ -14,36 +15,9 @@
     "complexValidation": "Validation des formulaires"
   },
   "operation": {
-    "label": {
-      "response": "Réponse",
-      "lifecycle": "Déroulement",
-      "result": "Résultat"
-    },
-    "input": {
-      "delayMs": "Durée de l’opération (ms)",
-      "startDelayMs": "Délai de démarrage (ms)"
-    },
     "action": {
       "testUnauthorized": "Tester une opération non autorisée (redirection)",
-      "testErrorNotifier": "Tester la notification d’erreur",
-      "runHttpRequests": "Lancer les requêtes HTTP"
-    },
-    "status": {
-      "idle": "Inactif",
-      "running": "En cours",
-      "success": "Succès",
-      "error": "Erreur",
-      "canceled": "Annulé",
-      "waiting": "En attente",
-      "unauthorized": "Non autorisé"
-    },
-    "preset": {
-      "allSuccess": "Tout réussit",
-      "errorMiddle": "500 : au milieu",
-      "unauthorizedFirst": "Non autorisé : premier",
-      "unauthorizedMiddle": "Non autorisé : au milieu",
-      "unauthorizedLast": "Non autorisé : dernier",
-      "unauthorizedDelayed": "Non autorisé : requêtes différées"
+      "testErrorNotifier": "Tester la notification d’erreur"
     }
   },
   "page": {
@@ -62,10 +36,6 @@
       "sections": {
         "basicOperations": {
           "title": "Opérations de base"
-        },
-        "httpRequests": {
-          "title": "Requêtes HTTP",
-          "description": "Lance cinq requêtes HTTP sécurisées et observe leur déroulement, leurs réponses et leur annulation après une réponse non autorisée."
         }
       }
     },

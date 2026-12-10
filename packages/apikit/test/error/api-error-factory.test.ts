@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 
+import { ApiErrorCodes, defineErrors } from '@/error';
 import { ApiError } from '@/error/api-error';
-import { ApiErrorCodes, defineErrors } from '@/error/api-error-codes';
 import { ApiErrorFactory } from '@/error/api-error-factory';
 import { TestErrorFactory } from '#test/fixtures/error/api-error-factory';
 
@@ -19,7 +19,7 @@ describe('ApiErrorFactory', () => {
     expect(error.toJSON()).toEqual({
       code: 'BAD_REQUEST',
       message: 'Bad request.',
-      details: { _error: ['Invalid payload.'] },
+      details: { _errors: ['Invalid payload.'] },
     });
   });
 
@@ -52,6 +52,22 @@ describe('ApiErrorFactory', () => {
 
     expect(() => ApiErrorFactory.extend(duplicateErrors)).toThrow(
       `Duplicate API error message key: ${ApiErrorCodes.Common.NOT_FOUND.message}`,
+    );
+  });
+
+  it('rejects duplicate API error codes', () => {
+    const duplicateErrors = {
+      Order: {
+        NOT_FOUND: {
+          code: ApiErrorCodes.Common.NOT_FOUND.code,
+          message: 'errors.order.not_found',
+          statusCode: 404,
+        },
+      },
+    };
+
+    expect(() => ApiErrorFactory.extend(duplicateErrors)).toThrow(
+      `Duplicate API error code: ${ApiErrorCodes.Common.NOT_FOUND.code}`,
     );
   });
 });

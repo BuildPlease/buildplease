@@ -1,12 +1,18 @@
-# @buildplease/apikit
+<div align="center">
+  <h1>@buildplease/apikit</h1>
+  <p>ApiKit is the BuildPlease runtime and infrastructure kit for backend applications.</p>
+  <hr>
+</div>
 
-ApiKit is the BuildPlease runtime and infrastructure kit for backend applications.
+<br>
 
 ## Installation
 
 ```bash
 pnpm add @buildplease/core @buildplease/apikit
 ```
+
+<br>
 
 ## Configuration
 
@@ -24,14 +30,13 @@ const from = defineSource(environments);
 
 export default defineApiKitConfig(environments, {
   server: {
-    identifier: from.compute(({ build, environment }) => {
-      return `${build.name.original}:${environment.name}`;
-    }),
     host: from.env('SERVER_HOST').default('127.0.0.1'),
     port: from.env('SERVER_PORT').default('30000'),
   },
 });
 ```
+
+<br>
 
 ## Build
 
@@ -41,7 +46,11 @@ Prepare the application metadata:
 apikit build
 ```
 
+<br>
+
 ## Runtime
+
+[![Fastify](https://img.shields.io/badge/Fastify-000000?logo=fastify&logoColor=white)](https://fastify.dev/)
 
 Run the application with a selected environment:
 
@@ -59,6 +68,8 @@ await ApiKitApplication.run({
   assemblies: () => [...appAssembly()],
 });
 ```
+
+<br>
 
 ## License
 

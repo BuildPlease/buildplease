@@ -10,7 +10,6 @@
     "typecheck": "vue-tsc --build --noEmit"
   },
   "dependencies": {
-    "@internationalized/date": "3.12.4",
     "zod": "catalog:"
   },
   "devDependencies": {
@@ -18,7 +17,7 @@
     "@buildplease/nuxtkit": "workspace:*",
     "@buildplease/webkit": "workspace:*",
     "@iconify-json/lucide": "1.2.163",
-    "@nuxt/ui": "catalog:",
+    "@nuxt/ui": "4.13.1",
     "@nuxtjs/i18n": "catalog:",
     "inversify": "catalog:",
     "nuxt": "catalog:",

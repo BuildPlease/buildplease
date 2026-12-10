@@ -1,12 +1,9 @@
-import fs from 'node:fs';
-import path from 'node:path';
-
-import type { Build } from '@buildplease/core';
-import { ensureDirectory, resolvePath } from '@buildplease/core/node';
-import { createJiti } from 'jiti';
+import { type Build, isNonEmptyString, isRecord } from '@buildplease/core';
 import { validate as validateUUID } from 'uuid';
 
-import { APIKIT_BUILD_MODULE, APIKIT_OUTPUT_DIRECTORY } from './apikit-output';
+import { APIKIT_BUILD_MODULE } from './apikit-output';
+import { resolveRootDir } from './load-module';
+import { loadPreparedModule } from './prepared-module';
 
 export interface LoadBuildOptions {
   readonly dir?: string;
@@ -14,31 +11,9 @@ export interface LoadBuildOptions {
 
 export async function loadBuild(options: LoadBuildOptions = {}): Promise<Build> {
   const rootDir = resolveRootDir(options.dir);
-  const filePath = path.resolve(rootDir, APIKIT_OUTPUT_DIRECTORY, `${APIKIT_BUILD_MODULE}.ts`);
-
-  if (!fs.existsSync(filePath)) {
-    throw new Error(`Prepared build "${filePath}" does not exist.`);
-  }
-
-  const jiti = createJiti(rootDir, {
-    interopDefault: false,
-  });
-  let module: unknown;
-
-  try {
-    module = await jiti.import(filePath, { try: true });
-  } catch {
-    throw new Error('Prepared build is invalid.');
-  }
+  const module = await loadPreparedModule(rootDir, APIKIT_BUILD_MODULE, 'Prepared build');
 
   return readBuild(module);
-}
-
-function resolveRootDir(dir?: string): string {
-  const rootDir = dir ? resolvePath(process.cwd(), dir) : process.cwd();
-  ensureDirectory(rootDir);
-
-  return rootDir;
 }
 
 function readBuild(input: unknown): Build {
@@ -72,18 +47,10 @@ function readBuild(input: unknown): Build {
   };
 }
 
-function isNonEmptyString(input: unknown): input is string {
-  return typeof input === 'string' && Boolean(input.trim());
-}
-
 function isISODate(input: unknown): input is string {
   if (!isNonEmptyString(input)) return false;
 
   const date = new Date(input);
 
   return !Number.isNaN(date.getTime()) && date.toISOString() === input;
-}
-
-function isRecord(input: unknown): input is Record<string, unknown> {
-  return typeof input === 'object' && input !== null;
 }

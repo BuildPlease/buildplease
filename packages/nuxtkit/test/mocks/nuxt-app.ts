@@ -3,6 +3,8 @@ import type { ScopeController } from '@buildplease/core';
 interface TestI18n {
   te(key: string): boolean;
   t(key: string): string;
+  readonly locale?: { readonly value: string };
+  readonly fallbackLocale?: { readonly value: unknown };
 }
 
 interface TestNuxtApp {

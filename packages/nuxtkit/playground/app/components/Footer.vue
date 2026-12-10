@@ -39,8 +39,14 @@
       <div class="border-default flex flex-wrap items-center justify-between gap-4 border-t pt-4">
         <p>{{ t('common.copyright', { year }) }}</p>
         <div class="flex items-center gap-2">
-          <NuxtKitColorModeSwitcher />
-          <NuxtKitLanguageSwitcher />
+          <UColorModeButton />
+          <USelect
+            :model-value="locale"
+            :items="localeItems"
+            :aria-label="t('common.language')"
+            size="sm"
+            @update:model-value="onSelectLocale"
+          />
         </div>
       </div>
     </UContainer>
@@ -50,7 +56,20 @@
 <script setup lang="ts">
 import { Routes } from '~/symbols';
 
-const { t } = useI18n();
+type LocaleCode = Parameters<typeof setLocale>[0];
+
+const { t, locale, locales, setLocale } = useI18n();
 const localePath = useLocalePath();
 const year = new Date().getFullYear();
+
+const localeItems = computed(() =>
+  locales.value.map((entry) => ({
+    label: entry.name ?? entry.code,
+    value: entry.code,
+  })),
+);
+
+async function onSelectLocale(code: LocaleCode): Promise<void> {
+  await setLocale(code);
+}
 </script>

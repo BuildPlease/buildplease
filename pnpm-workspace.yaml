@@ -13,19 +13,19 @@ verifyDepsBeforeRun: false
 # Hoist dependencies for tools that require flat node_modules
 shamefullyHoist: false
 
-# Disable minimum package release age
-minimumReleaseAge: 0
+# Minimum package release age in minutes (one day)
+minimumReleaseAge: 1440
 
 packages:
   - packages/*
   - packages/*/playground
+  - scripts
 
 allowBuilds:
   '@parcel/watcher': true
   '@tailwindcss/oxide': true
   argon2: true
   esbuild: true
-  sharp: true
   unrs-resolver: true
   vue-demi: true
 
@@ -34,8 +34,8 @@ peerDependencyRules:
     # TEMPORARY: Upstream peer ranges exclude these installed versions.
     unbuild@3.6.1>typescript: 6.0.3
     '@nuxt/module-builder@1.0.4>typescript': 6.0.3
-    vite-plugin-vue-devtools@9.0.0-rc.4>@vitejs/devtools: 0.8.3
-    mkdist@2.4.1>vue-sfc-transformer: 0.3.5
+    vite-plugin-vue-devtools@9.0.0-rc.5>@vitejs/devtools: 0.8.3
+    mkdist@2.4.1>vue-sfc-transformer: 0.3.6
 
 catalog:
   # Shared
@@ -43,10 +43,8 @@ catalog:
   reflect-metadata: 0.2.2
   zod: 4.6.7
   jiti: 2.7.0
-  uuid: 14.0.3
 
   # Frontend
-  '@nuxt/ui': 4.13.1
   '@nuxtjs/i18n': 10.7.0
   nuxt: 4.7.1
   vue: 3.5.46

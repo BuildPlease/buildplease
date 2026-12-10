@@ -8,7 +8,7 @@ describe('TelegramNotificationChannelController', () => {
     vi.unstubAllGlobals();
   });
 
-  it('sends the baseline title and message through Telegram Bot API', async () => {
+  it('sends the title and message through the Telegram Bot API with a timeout', async () => {
     const fetchMock = vi.fn(async () => new Response(null, { status: 200 }));
     vi.stubGlobal('fetch', fetchMock);
 
@@ -35,6 +35,7 @@ describe('TelegramNotificationChannelController', () => {
         chat_id: '-100123456',
         text: 'New submission\n\nA company submission is waiting for review.',
       }),
+      signal: expect.any(AbortSignal),
     });
   });
 

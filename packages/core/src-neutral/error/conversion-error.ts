@@ -1,30 +1,18 @@
 import { FrameworkIdentity } from '@buildplease/identity';
+import { type IdentifiedErrorOptions, IdentifiedError } from '@neutral/error/identified-error';
 
-const Identity = Symbol.for(`${FrameworkIdentity.name}.ConversionError`);
+export interface ConversionErrorOptions extends IdentifiedErrorOptions {
+  readonly field?: string;
+}
 
-export class ConversionError extends Error {
+export class ConversionError extends IdentifiedError {
+  protected static override readonly identity = Symbol.for(`${FrameworkIdentity.name}.ConversionError`);
+
   public readonly code = 'MALFORMED_DATA';
   public readonly field?: string;
 
-  constructor(opts: { message?: string; field?: string; cause?: unknown } = {}) {
-    const { message = 'Malformed data', field, cause } = opts;
-    super(message);
-    Object.defineProperty(this, Identity, {
-      value: true,
-      enumerable: false,
-      configurable: false,
-      writable: false,
-    });
-    this.name = 'ConversionError';
-    this.field = field;
-    if (cause !== undefined) this.cause = cause;
-  }
-
-  public static override [Symbol.hasInstance](value: unknown): boolean {
-    if (this !== ConversionError) {
-      return Function.prototype[Symbol.hasInstance].call(this, value);
-    }
-
-    return typeof value === 'object' && value !== null && Identity in value;
+  public constructor(options: ConversionErrorOptions = {}) {
+    super('ConversionError', options.message ?? 'Malformed data', options.cause);
+    this.field = options.field;
   }
 }

@@ -1,4 +1,4 @@
-import type { DefineDevKitInput, DevKitConfig } from './devkit-config';
+import type { DefineDevKitInput, DevKitConfig } from '@/configuration/devkit-config';
 
 export function defineDevKitConfig(input: DefineDevKitInput = {}): DevKitConfig {
   return {

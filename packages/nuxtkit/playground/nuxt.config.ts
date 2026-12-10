@@ -28,19 +28,12 @@ export default defineNuxtConfig({
 
   devtools: { enabled: true },
   compatibilityDate: '2025-09-01',
-  modules: ['@buildplease/nuxtkit'],
+  modules: ['@nuxt/ui', '@buildplease/nuxtkit'],
   css: ['~/assets/styles/main.css'],
 
   icon: {
     clientBundle: {
       scan: true,
-    },
-  },
-
-  nuxtkit: {
-    debug: true,
-    components: {
-      prefix: 'NuxtKit',
     },
   },
 

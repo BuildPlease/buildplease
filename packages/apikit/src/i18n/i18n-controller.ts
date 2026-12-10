@@ -1,346 +1,161 @@
-import fs from 'node:fs';
-
-import { ensureDirectory, resolvePath } from '@buildplease/core/node';
-import i18next, { type InitOptions } from 'i18next';
+import { type L10nResources, findLocale, getLanguage } from '@buildplease/core';
+import i18next, { type Resource } from 'i18next';
 import { inject, injectable } from 'inversify';
-import merge from 'lodash.merge';
 
-import type { ConfigurationController, I18nConfig, I18nFileEntry } from '@/configuration';
+import type { ConfigurationController } from '@/configuration';
 import { Symbols } from '@/symbols';
 import { ApiKitL10nResource } from '#l10n';
 
-import { normalizeLocale, splitBaseRegion } from './utils';
+import type { I18nConfig } from './i18n-configuration';
 
-const LOG_PREFIX = '[ApiKit:I18n]';
-
-export interface ParseLocaleOptions {
-  /**
-   * If true, always ignore region (e.g., "en-GB" → "en").
-   * Useful when you only ship base locales.
-   * @default true
-   */
-  ignoreRegion?: boolean;
-}
+const DEFAULT_NAMESPACE = 'translation';
+const RANGE_SEPARATOR = ',';
+const PARAMETER_SEPARATOR = ';';
+const QUALITY_PREFIX = 'q=';
+const MIN_QUALITY = 0;
+const MAX_QUALITY = 1;
 
 export interface I18nController {
-  /** Initializes i18next with merged built-in and consumer-provided translations. */
-  prepare(): Promise<void>;
+  /**
+   * @description Initializes i18next with the ApiKit and application resources.
+   * @throws Error when a resource locale is invalid or the default locale has no resources.
+   */
+  configure(): Promise<void>;
 
   /**
-   * Determines the client’s preferred language from an Accept-Language header,
-   * honoring quality values (q=) and falling back to the configured default language.
-   *
-   * Matching strategy:
-   *  - When `ignoreRegion` is false: prefer exact region (e.g., "en-gb"),
-   *    then fall back to base ("en").
-   *  - When `ignoreRegion` is true: always match by base only ("en-gb" → "en").
-   *
-   * @param input   Full Accept-Language header, e.g. "fr-CA,fr;q=0.8,en-US;q=0.6,en;q=0.4".
-   * @param options Matching behavior.
-   * @returns       Best matching language code.
+   * @description Resolves the registered locale that an Accept-Language header prefers.
+   * @param acceptLanguage - Accept-Language header, such as `fr-CA,fr;q=0.8,en;q=0.4`.
+   * @returns The preferred registered locale, or the default locale.
    */
-  parseLocale(input?: string, options?: ParseLocaleOptions): string;
+  resolveLocale(acceptLanguage?: string): string;
+}
+
+interface I18nLocales {
+  readonly defaultLocale: string;
+  readonly supportedLocales: ReadonlySet<string>;
+}
+
+interface LocaleCandidate {
+  readonly locale: string;
+  readonly quality: number;
 }
 
 @injectable()
 export class I18nControllerImpl implements I18nController {
-  constructor(
+  private resolvedLocales?: I18nLocales;
+
+  public constructor(
     @inject(Symbols.DI.Configuration.Controller)
     private readonly configurationController: ConfigurationController,
   ) {}
 
-  public async prepare(): Promise<void> {
-    const initOptions = this.makeOptions();
-    await i18next.init(initOptions);
+  public async configure(): Promise<void> {
+    const config = this.configurationController.i18n;
+
+    await i18next.init({
+      lng: this.locales.defaultLocale,
+      fallbackLng: this.locales.defaultLocale,
+      supportedLngs: [...this.locales.supportedLocales],
+      resources: makeResources(config.resources),
+    });
   }
 
-  public parseLocale(input?: string, options: ParseLocaleOptions = {}): string {
-    const { supportedLanguages, defaultLanguage } = this.makeConfig();
-    const { ignoreRegion = true } = options;
+  public resolveLocale(acceptLanguage?: string): string {
+    if (acceptLanguage === undefined) return this.locales.defaultLocale;
 
-    if (!input || !input.trim()) return defaultLanguage;
-
-    const supported = new Set(supportedLanguages.map((language) => language.toLowerCase()));
-
-    type Best = { code: string; q: number; idx: number };
-
-    let bestExact: Best | undefined;
-    let bestBase: Best | undefined;
-    let idx = 0;
-
-    for (const part of input.split(',')) {
-      const trimmed = part.trim();
-
-      if (!trimmed) {
-        idx++;
-        continue;
-      }
-
-      const pieces = trimmed.split(';');
-      const raw = pieces[0] ?? '';
-      const lang = normalizeLocale(raw);
-
-      if (!lang || lang === '*') {
-        idx++;
-        continue;
-      }
-
-      const qToken = pieces.find((token) => token.startsWith('q='));
-      const q = parseQualityValue(qToken);
-
-      if (q === 0) {
-        idx++;
-        continue;
-      }
-
-      const { base } = splitBaseRegion(lang);
-
-      if (!base) {
-        idx++;
-        continue;
-      }
-
-      if (!ignoreRegion && supported.has(lang)) {
-        if (!bestExact || q > bestExact.q || (q === bestExact.q && idx < bestExact.idx)) {
-          bestExact = { code: lang, q: q, idx: idx };
-        }
-      }
-
-      if (supported.has(base)) {
-        if (!bestBase || q > bestBase.q || (q === bestBase.q && idx < bestBase.idx)) {
-          bestBase = { code: base, q: q, idx: idx };
-        }
-      }
-
-      idx++;
-    }
-
-    if (bestExact) return bestExact.code;
-    if (bestBase) return bestBase.code;
-
-    return defaultLanguage;
+    return findPreferredLocale(acceptLanguage, this.locales.supportedLocales) ?? this.locales.defaultLocale;
   }
 
   // MARK: - Private
 
-  private makeOptions(): InitOptions {
-    const config = this.makeConfig();
-    const resources = makeResources(config);
+  private get locales(): I18nLocales {
+    this.resolvedLocales ??= resolveLocales(this.configurationController.i18n);
 
-    return {
-      debug: false,
-
-      lng: config.defaultLanguage,
-      fallbackLng: config.fallbackLanguages,
-      supportedLngs: config.supportedLanguages,
-      load: config.load,
-      nonExplicitSupportedLngs: config.nonExplicitSupportedLngs,
-      preload: config.preload,
-      lowerCaseLng: config.lowerCaseLng,
-      cleanCode: config.cleanCode,
-
-      ns: config.namespaces,
-      defaultNS: config.defaultNamespace,
-
-      keySeparator: config.keySeparator,
-      nsSeparator: config.nsSeparator,
-      pluralSeparator: config.pluralSeparator,
-      contextSeparator: config.contextSeparator,
-
-      resources: resources,
-    };
-  }
-
-  private makeConfig(): ResolvedI18nConfig {
-    const input = this.configurationController.i18n ?? {};
-
-    const defaultNamespace = input.defaultNamespace ?? 'translation';
-    const defaultLanguage = input.defaultLanguage ?? 'en';
-    const fallbackLanguages = input.fallbackLanguages ?? defaultLanguage;
-
-    const directories = (input.directories ?? []).map((directory) => ({
-      path: directory.path,
-      namespace: directory.namespace ?? defaultNamespace,
-    }));
-
-    const files = (input.files ?? []).map((file) => ({
-      locale: file.locale,
-      path: file.path,
-      namespace: file.namespace ?? defaultNamespace,
-    }));
-
-    const namespaces = this.makeNamespaces(input.namespaces, defaultNamespace, directories, files);
-
-    return {
-      resources: input.resources ?? {},
-      directories: directories,
-      files: files,
-
-      defaultLanguage: defaultLanguage,
-      fallbackLanguages: fallbackLanguages,
-      supportedLanguages: input.supportedLanguages ?? ['en', 'sk', 'cs'],
-
-      load: input.load ?? 'languageOnly',
-      nonExplicitSupportedLngs: input.nonExplicitSupportedLngs ?? true,
-      preload: input.preload ?? false,
-      lowerCaseLng: input.lowerCaseLng ?? true,
-      cleanCode: input.cleanCode ?? true,
-
-      namespaces: namespaces,
-      defaultNamespace: defaultNamespace,
-
-      keySeparator: input.keySeparator ?? '.',
-      nsSeparator: input.nsSeparator ?? ':',
-      pluralSeparator: input.pluralSeparator ?? '_',
-      contextSeparator: input.contextSeparator ?? '_',
-    };
-  }
-
-  private makeNamespaces(
-    input: I18nConfig['namespaces'],
-    defaultNamespace: string,
-    directories: ResolvedI18nDirEntry[],
-    files: ResolvedI18nFileEntry[],
-  ): string[] {
-    const configured = Array.isArray(input)
-      ? input.filter((value): value is string => typeof value === 'string')
-      : typeof input === 'string'
-        ? [input]
-        : [];
-
-    const namespaces = new Set<string>(configured.length ? configured : [defaultNamespace]);
-
-    for (const directory of directories) {
-      namespaces.add(directory.namespace);
-    }
-
-    for (const file of files) {
-      namespaces.add(file.namespace);
-    }
-
-    return Array.from(namespaces);
+    return this.resolvedLocales;
   }
 }
 
-// MARK: - Types
+// MARK: - Locales
 
-type ResourceEntry = {
-  locale: string;
-  ns: string;
-  path: string;
-};
+function resolveLocales(config: I18nConfig): I18nLocales {
+  const supportedLocales = new Set(Object.keys(findRegisteredResources(config)).map(resolveResourceLocale));
+  const defaultLocale = findLocale(config.defaultLocale);
 
-type ResolvedI18nDirEntry = {
-  path: string;
-  namespace: string;
-};
-
-type ResolvedI18nFileEntry = {
-  locale: string;
-  path: string;
-  namespace: string;
-};
-
-type ResolvedI18nConfig = Required<Omit<I18nConfig, 'directories' | 'files'>> & {
-  directories: ResolvedI18nDirEntry[];
-  files: ResolvedI18nFileEntry[];
-};
-
-// MARK: - Locale resources
-
-function makeResources(config: ResolvedI18nConfig): Record<string, any> {
-  const resources = makeBuiltinResources(config);
-  mergeConfiguredResources(resources, config);
-
-  const entries: ResourceEntry[] = [...collectDirectoryEntries(config), ...collectFileEntries(config)];
-
-  for (const { locale, ns, path } of entries) {
-    const bucket = (resources[locale] ||= {});
-    const json = JSON.parse(fs.readFileSync(path, 'utf-8'));
-
-    bucket[ns] = merge(bucket[ns] || {}, json);
+  if (defaultLocale === undefined || !supportedLocales.has(defaultLocale)) {
+    throw new Error('apikit.i18n.defaultLocale must be a locale with resources.');
   }
 
-  return resources;
+  return {
+    defaultLocale: defaultLocale,
+    supportedLocales: supportedLocales,
+  };
 }
 
-function mergeConfiguredResources(resources: Record<string, any>, config: ResolvedI18nConfig): void {
-  for (const locale of Object.keys(config.resources).sort()) {
-    const resource = config.resources[locale];
-    if (!resource) continue;
-
-    const bucket = (resources[locale] ||= {});
-    bucket[config.defaultNamespace] = merge(bucket[config.defaultNamespace] || {}, resource);
-  }
+function findRegisteredResources(config: I18nConfig): L10nResources {
+  return Object.keys(config.resources).length > 0 ? config.resources : ApiKitL10nResource.resources;
 }
 
-function makeBuiltinResources(config: ResolvedI18nConfig): Record<string, any> {
-  const resources: Record<string, any> = {};
+function resolveResourceLocale(value: string): string {
+  const locale = findLocale(value);
 
-  for (const locale of Object.keys(ApiKitL10nResource.resources).sort()) {
-    const bucket = (resources[locale] ||= {});
-    bucket[config.defaultNamespace] = cloneResource(
-      ApiKitL10nResource.resources[locale as keyof typeof ApiKitL10nResource.resources],
-    );
-  }
+  if (locale === undefined) throw new Error(`apikit.i18n.resources has an invalid locale "${value}".`);
 
-  return resources;
+  return locale;
 }
 
-function cloneResource(resource: unknown): unknown {
-  return JSON.parse(JSON.stringify(resource));
-}
+function makeResources(resources: L10nResources): Resource {
+  const merged: L10nResources = ApiKitL10nResource.extend({ resources: resources }).resources;
+  const result: Resource = {};
 
-function collectDirectoryEntries(config: ResolvedI18nConfig): ResourceEntry[] {
-  const entries: ResourceEntry[] = [];
-
-  for (const directory of config.directories) {
-    const directoryPath = resolvePath(process.cwd(), directory.path);
-    const files = resolveLocalesFromDir(directoryPath);
-
-    for (const file of files) {
-      entries.push({
-        locale: file.locale,
-        ns: directory.namespace,
-        path: file.path,
-      });
-    }
+  for (const [locale, resource] of Object.entries(merged)) {
+    result[resolveResourceLocale(locale)] = { [DEFAULT_NAMESPACE]: resource };
   }
 
-  return entries;
+  return result;
 }
 
-function collectFileEntries(config: ResolvedI18nConfig): ResourceEntry[] {
-  return config.files.map((file) => ({
-    locale: file.locale,
-    ns: file.namespace,
-    path: resolvePath(process.cwd(), file.path),
-  }));
+// MARK: - Accept-Language
+
+function findPreferredLocale(acceptLanguage: string, supportedLocales: ReadonlySet<string>): string | undefined {
+  let preferred: LocaleCandidate | undefined;
+
+  for (const range of acceptLanguage.split(RANGE_SEPARATOR)) {
+    const candidate = makeLocaleCandidate(range, supportedLocales);
+
+    if (candidate && (!preferred || candidate.quality > preferred.quality)) preferred = candidate;
+  }
+
+  return preferred?.locale;
 }
 
-function resolveLocalesFromDir(dir: string): I18nFileEntry[] {
-  const absolute = ensureDirectory(dir);
-  const files = fs
-    .readdirSync(absolute)
-    .filter((file) => file.endsWith('.json'))
-    .sort();
+function makeLocaleCandidate(range: string, supportedLocales: ReadonlySet<string>): LocaleCandidate | undefined {
+  const [tag = '', ...parameters] = range.split(PARAMETER_SEPARATOR).map((part) => part.trim());
+  const quality = parseQuality(parameters);
 
-  if (!files.length) throw new Error(`${LOG_PREFIX} No .json files in ${absolute}`);
+  if (quality <= MIN_QUALITY) return undefined;
 
-  return files.map((file) => ({
-    locale: file.replace(/\.json$/, ''),
-    path: resolvePath(absolute, file),
-  }));
+  const locale = matchLocale(tag, supportedLocales);
+
+  return locale === undefined ? undefined : { locale: locale, quality: quality };
 }
 
-// MARK: - Locale parsing
+function matchLocale(tag: string, supportedLocales: ReadonlySet<string>): string | undefined {
+  const locale = findLocale(tag);
 
-function parseQualityValue(input?: string): number {
-  if (!input) return 1;
+  if (locale === undefined) return undefined;
+  if (supportedLocales.has(locale)) return locale;
 
-  const value = parseFloat(input.slice(2).replace(',', '.'));
+  const language = getLanguage(locale);
 
-  if (!Number.isFinite(value)) return 1;
+  return supportedLocales.has(language) ? language : undefined;
+}
 
-  return Math.max(0, Math.min(1, value));
+function parseQuality(parameters: readonly string[]): number {
+  const parameter = parameters.find((value) => value.startsWith(QUALITY_PREFIX));
+  if (parameter === undefined) return MAX_QUALITY;
+
+  const quality = Number.parseFloat(parameter.slice(QUALITY_PREFIX.length));
+  if (!Number.isFinite(quality)) return MAX_QUALITY;
+
+  return Math.min(Math.max(quality, MIN_QUALITY), MAX_QUALITY);
 }

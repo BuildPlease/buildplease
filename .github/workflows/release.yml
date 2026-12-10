@@ -64,5 +64,5 @@ jobs:
       - name: Propagate publish failure
         if: always() && steps.publish.outcome == 'failure'
         run: |
-          echo "::error title=Package publishing failed::One or more packages failed to publish. Successfully published packages were finalized with Git tags and GitHub Releases. See the Publish packages log for the original error."
+          echo "::error title=Package publishing failed::One or more packages failed or were skipped."
           exit 1

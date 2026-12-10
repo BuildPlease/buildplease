@@ -1,9 +1,8 @@
-import { defineCommand, showUsage } from 'citty';
-
-import { clean } from '../src/commands/clean';
-import { type CleanDeepOptions, cleanDeep } from '../src/commands/clean-deep';
-import { depCheck, depUpdate, format, formatFix, lint, lintFix } from '../src/commands/tool-commands';
-import { assertKnownOptions, isEnabled, normalizePassthroughArgs } from './commands/shared';
+import { clean } from '@src-cli/commands/clean';
+import { type CleanDeepOptions, cleanDeep } from '@src-cli/commands/clean-deep';
+import { assertKnownOptions, normalizePassthroughArgs } from '@src-cli/commands/shared';
+import { depCheck, depUpdate, format, formatFix, lint, lintFix } from '@src-cli/commands/tool-commands';
+import { type ParsedArgs, defineCommand, showUsage } from 'citty';
 
 function createPassthroughCommand(name: string, description: string, run: (args: readonly string[]) => Promise<void>) {
   return defineCommand({
@@ -28,46 +27,15 @@ const cleanDeepArgs = {
   },
 } as const;
 
-function parseCleanDeepRawArgs(rawArgs: readonly string[]): CleanDeepOptions {
-  let clearCache = false;
-  let clearLock = false;
+function resolveCleanDeepOptions(args: ParsedArgs<typeof cleanDeepArgs>): CleanDeepOptions {
+  assertKnownOptions('clean-deep', args, cleanDeepArgs);
 
-  for (const arg of normalizePassthroughArgs(rawArgs)) {
-    if (arg === '--cache') {
-      clearCache = true;
-      continue;
-    }
-
-    if (arg === '--lock') {
-      clearLock = true;
-      continue;
-    }
-
-    if (arg.startsWith('--')) {
-      throw new Error(`Unsupported clean-deep option: ${arg}`);
-    }
-
-    throw new Error(`Unsupported clean-deep argument: ${arg}`);
-  }
+  const [argument] = args._;
+  if (argument !== undefined) throw new Error(`Unsupported clean-deep argument: ${argument}`);
 
   return {
-    clearCache: clearCache,
-    clearLock: clearLock,
-  };
-}
-
-function parseCleanDeepOptions(context: {
-  readonly args: Record<string, unknown>;
-  readonly rawArgs: readonly string[];
-}) {
-  assertKnownOptions('clean-deep', context.args, cleanDeepArgs);
-
-  const rawOptions = parseCleanDeepRawArgs(context.rawArgs);
-  const positionalOptions = parseCleanDeepRawArgs((context.args._ as readonly string[] | undefined) ?? []);
-
-  return {
-    clearCache: isEnabled(context.args.cache) || rawOptions.clearCache || positionalOptions.clearCache,
-    clearLock: isEnabled(context.args.lock) || rawOptions.clearLock || positionalOptions.clearLock,
+    clearCache: args.cache === true,
+    clearLock: args.lock === true,
   };
 }
 
@@ -78,7 +46,7 @@ const cleanDeepCommand = defineCommand({
   },
   args: cleanDeepArgs,
   run(context) {
-    return cleanDeep(parseCleanDeepOptions(context));
+    return cleanDeep(resolveCleanDeepOptions(context.args));
   },
 });
 

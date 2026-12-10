@@ -1,4 +1,3 @@
-export * from './async-queue';
 export * from './http-client';
 export * from './http-error';
 export * from './http-error-interceptor';

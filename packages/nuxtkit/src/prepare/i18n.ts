@@ -1,15 +1,16 @@
 import type { Nuxt } from '@nuxt/schema';
 import type { LocaleObject } from '@nuxtjs/i18n';
 
+import { findLanguage } from '#internal-shared';
+
 import type { NuxtKitContext } from '../context';
 
-const LOCALE_FILES = {
-  en: 'en.json',
-  sk: 'sk.json',
-  cs: 'cs.json',
-} as const;
+const LOCALE_FILES: ReadonlyMap<string, string> = new Map([
+  ['en', 'en.json'],
+  ['sk', 'sk.json'],
+  ['cs', 'cs.json'],
+]);
 
-type SupportedLanguage = keyof typeof LOCALE_FILES;
 type ConfiguredLocale = string | LocaleObject;
 
 /**
@@ -35,35 +36,22 @@ function resolveModuleLocales(configuredLocales: readonly ConfiguredLocale[]): L
     const code = typeof configuredLocale === 'string' ? configuredLocale : configuredLocale.code;
     const languageTag =
       typeof configuredLocale === 'string' ? configuredLocale : (configuredLocale.language ?? configuredLocale.code);
-    const language = resolveSupportedLanguage(languageTag);
+    const file = findLocaleFile(languageTag);
 
-    if (!language) return [];
+    if (!file) return [];
 
     return [
       {
         code: code,
-        file: LOCALE_FILES[language],
+        file: file,
       },
     ];
   });
 }
 
-function resolveSupportedLanguage(locale: string): SupportedLanguage | undefined {
-  const normalizedLocale = locale.replaceAll('_', '-');
+function findLocaleFile(languageTag: string): string | undefined {
+  const language = findLanguage(languageTag);
+  if (!language) return undefined;
 
-  try {
-    return toSupportedLanguage(new Intl.Locale(normalizedLocale).language);
-  } catch {
-    return toSupportedLanguage(normalizedLocale.split('-').at(0));
-  }
-}
-
-function toSupportedLanguage(language: string | undefined): SupportedLanguage | undefined {
-  const normalizedLanguage = language?.toLowerCase();
-
-  if (normalizedLanguage === 'en' || normalizedLanguage === 'sk' || normalizedLanguage === 'cs') {
-    return normalizedLanguage;
-  }
-
-  return undefined;
+  return LOCALE_FILES.get(language);
 }

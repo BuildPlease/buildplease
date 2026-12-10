@@ -22,13 +22,13 @@ export interface I18nFactoryOptions {
  *
  * @example
  * ```ts
- * const message = I18nFactory.make('messages.account.email_code_sent');
+ * const message = I18nFactory.make('messages.order.confirmed');
  * ```
  *
  * @example
  * ```ts
  * const message = I18nFactory.make(L10n.Errors.Common.NotFound, {
- *   i18n: { resource: 'account' },
+ *   i18n: { resource: 'order' },
  * });
  * ```
  */
@@ -41,17 +41,6 @@ export class I18nFactory {
    * @returns Localized text from the active i18n provider.
    */
   public static make(key: string, options: I18nFactoryOptions = {}): string {
-    return this.translateKey(key, options);
-  }
-
-  /**
-   * @description Resolves an L10n key into localized text.
-   *
-   * @param key L10n key, for example `errors.common.not_found`.
-   * @param options Optional override or i18next options.
-   * @returns Localized text from the active i18n provider.
-   */
-  public static translateKey(key: string, options: I18nFactoryOptions = {}): string {
     const { overrideMessage, i18n } = options;
 
     return overrideMessage ?? I18nProvider.t(key, i18n);

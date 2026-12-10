@@ -1,4 +1,4 @@
-import type { Identity } from './identity';
+import type { Identity } from '@neutral/foundation/identity';
 
 export interface Hashable {
   hash(): Identity;

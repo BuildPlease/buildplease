@@ -3,19 +3,14 @@ import type { Nuxt } from '@nuxt/schema';
 
 import type { NuxtKitContext } from '../context';
 
+const RUNTIME_ALIAS = '#nuxtkit';
+
 export async function prepareRuntime(context: NuxtKitContext, nuxt: Nuxt): Promise<void> {
   const { resolver } = context;
-  const r = (p: string) => resolver.resolve(p);
+  const runtimeDirectory = resolver.resolve('./runtime');
 
-  addPlugin({ src: r('./runtime/plugins/zod-i18n'), mode: 'client' });
+  addPlugin({ src: resolver.resolve('./runtime/zod/zod-i18n-plugin'), mode: 'client' });
 
-  type Entry = Readonly<{ alias: string; path: string }>;
-
-  const entries: Entry[] = [
-    { alias: '#nuxtkit', path: './runtime' },
-    { alias: '#nuxtkit-public', path: './public' },
-  ];
-  const alias = Object.fromEntries(entries.map(({ alias, path }) => [alias, r(path)]));
-  Object.assign(nuxt.options.alias, alias);
-  nuxt.options.build.transpile.push(...Object.values(alias));
+  nuxt.options.alias[RUNTIME_ALIAS] = runtimeDirectory;
+  nuxt.options.build.transpile.push(runtimeDirectory);
 }

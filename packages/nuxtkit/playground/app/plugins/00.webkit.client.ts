@@ -1,4 +1,4 @@
-import { WebKitApplication } from '@buildplease/webkit/browser';
+import { WebKitApplication } from '@buildplease/webkit';
 import 'reflect-metadata';
 
 import { DashboardAssembly } from '~/feature/dashboard/assembly';
@@ -10,9 +10,7 @@ export default defineNuxtPlugin({
   order: -1,
   async setup(nuxt) {
     const runtime = await WebKitApplication.run({
-      hooks: {
-        assemblies: () => [new NetworkingAssembly(nuxt), new LoginAssembly(), new DashboardAssembly()],
-      },
+      assemblies: [new NetworkingAssembly(nuxt), new LoginAssembly(), new DashboardAssembly()],
     });
 
     return {

@@ -1,8 +1,7 @@
 import { Console } from '@buildplease/core/node';
+import { CommandFailedError } from '@src-cli/commands/run-bin';
+import { main, showHelpForUnknownCommand } from '@src-cli/main';
 import { runCommand } from 'citty';
-
-import { CommandFailedError } from '../src/commands/run-bin';
-import { main, showHelpForUnknownCommand } from './main';
 
 const cli = new Console();
 

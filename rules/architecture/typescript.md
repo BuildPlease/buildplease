@@ -49,3 +49,5 @@ start/stop  -> asynchronous resource lifecycle
 - Neutral source passes both browser and Node programs; runtime configs expose only valid aliases/globals.
 - Stable service subsets use named capabilities; utility types model data projections.
 - Generated source changes through its owning generator/config/template.
+- Control flow stays flat: early returns and small named functions instead of nested conditions.
+- Values with a meaning get a name: constants and enums instead of magic values.

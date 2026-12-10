@@ -2,13 +2,14 @@
 
 ## Map
 
-| Layer       | Owns                                                 |
-| ----------- | ---------------------------------------------------- |
-| Transport   | external input/output adaptation                     |
-| Application | one coordinated behavior/use case                    |
-| Domain      | stable business rules/contracts                      |
-| Adapter     | persistence/network/filesystem/framework integration |
-| Composition | concrete implementation wiring                       |
+| Layer        | Owns                                                 |
+| ------------ | ---------------------------------------------------- |
+| Presentation | values and state shown to people                     |
+| Transport    | external input/output adaptation                     |
+| Application  | one coordinated behavior/use case                    |
+| Domain       | stable business rules/contracts                      |
+| Adapter      | persistence/network/filesystem/framework integration |
+| Composition  | concrete implementation wiring                       |
 
 | Runtime owner         | Dependencies                        |
 | --------------------- | ----------------------------------- |
@@ -66,6 +67,7 @@ root      -> neutral
 ## Rules
 
 - Dependencies point toward stable contracts.
+- Source folders follow features. DI composition is grouped under its runtime owner; private integration components stay together under their technical owner (e.g. ApiKit server plugins).
 - Cross-module calls use the owning module API.
 - Runtime ownership follows feature ownership.
 - Across packages: neutral -> root, browser -> root + `/browser`, node -> root + `/node`.

@@ -6,7 +6,6 @@
       "@browser/*": ["./src-browser/*"],
       "@internal/neutral/*": ["./src-internal/neutral/*"],
       "@internal/browser/*": ["./src-internal/browser/*"],
-      "#l10n": ["./src-neutral/l10n/index.ts"],
       "#resources": ["./resources/index.ts"],
     },
   },

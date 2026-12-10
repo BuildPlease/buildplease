@@ -26,3 +26,7 @@ explicit deployment input
 - Infrastructure operations are deterministic and idempotent.
 - Destructive operations resolve an explicit target first.
 - Secrets, non-secret configuration and topology stay separate.
+- Startup failures terminate the process with exit code 1.
+- Request-scoped failures remain isolated to the affected request.
+- Fatal process-level failures, such as uncaught exceptions and unhandled rejections, initiate shutdown and terminate the process with exit code 1.
+- `SIGTERM` and `SIGINT` initiate graceful shutdown. Successful shutdown exits with code 0; failed cleanup exits with code 1.

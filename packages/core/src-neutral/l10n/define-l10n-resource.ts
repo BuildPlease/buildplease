@@ -1,4 +1,6 @@
-import type { L10nResources } from './l10n';
+import { clone } from '@internal/neutral/utils/clone';
+import type { L10nResources } from '@neutral/l10n/l10n';
+import { isPlainObject } from '@neutral/utils/object-utils';
 
 type L10nDeepMerge<TLeft, TRight> =
   TLeft extends Record<string, unknown>
@@ -46,31 +48,18 @@ function mergeResources<TLeft extends L10nResources, TRight extends L10nResource
 
 function mergeResource(target: Record<string, unknown>, source: Readonly<Record<string, unknown>>): void {
   for (const [key, value] of Object.entries(source)) {
-    const existing = target[key];
+    const existing = Object.hasOwn(target, key) ? target[key] : undefined;
 
-    if (isRecord(existing) && isRecord(value)) {
+    if (isPlainObject(existing) && isPlainObject(value)) {
       mergeResource(existing, value);
       continue;
     }
 
-    target[key] = clone(value);
+    Object.defineProperty(target, key, {
+      value: clone(value),
+      enumerable: true,
+      configurable: true,
+      writable: true,
+    });
   }
-}
-
-function clone(value: unknown): unknown {
-  if (Array.isArray(value)) {
-    return value.map((item) => clone(item));
-  }
-
-  if (isRecord(value)) {
-    const result: Record<string, unknown> = {};
-    mergeResource(result, value);
-    return result;
-  }
-
-  return value;
-}
-
-function isRecord(value: unknown): value is Record<string, unknown> {
-  return typeof value === 'object' && value !== null && !Array.isArray(value);
 }

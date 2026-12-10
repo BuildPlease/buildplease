@@ -1,43 +1,36 @@
 {
   "errors": {
     "common": {
-      "not_found": "Požadovaný zdroj sa nenašiel",
-      "unable_to_process_request": "Vašu požiadavku sa nepodarilo spracovať.",
-      "unknown_error": "Vyskytla sa neznáma chyba. Skúste to prosím znova neskôr.",
-      "already_exists": "Zdroj už existuje"
+      "not_found": "Požadovaný zdroj sa nenašiel.",
+      "already_exists": "Zdroj už existuje."
     },
     "server": {
-      "internal": "Vyskytla sa interná chyba servera",
-      "unavailable": "Služba je momentálne nedostupná. Skúste to neskôr",
-      "dependency_failed": "Zlyhala externá služba alebo závislosť",
-      "timeout": "Server neodpovedal v stanovenom čase"
+      "internal": "Vyskytla sa interná chyba servera.",
+      "unavailable": "Služba je momentálne nedostupná. Skúste to neskôr.",
+      "dependency_failed": "Zlyhala externá služba alebo závislosť.",
+      "timeout": "Server neodpovedal v stanovenom čase."
     },
     "limit": {
-      "too_many_requests": "Príliš veľa požiadaviek. Skúste to neskôr"
+      "too_many_requests": "Príliš veľa požiadaviek. Skúste to neskôr."
     },
-    "auth": {
-      "unauthorized": "Nemáte oprávnenie na vykonanie tejto akcie",
-      "forbidden": "K tomuto zdroju nemáte prístup"
+    "authorization": {
+      "unauthorized": "Nemáte oprávnenie na vykonanie tejto akcie.",
+      "forbidden": "K tomuto zdroju nemáte prístup."
     },
     "validation": {
-      "bad_request": "Požiadavka je neplatná alebo nesprávna",
-      "invalid_json_syntax": "Neplatná syntax JSON",
-      "invalid_properties": "Niektoré z poskytnutých hodnôt sú neplatné",
-      "invalid_format": "Neplatný formát",
-      "invalid_date_format": "Formát dátumu je nesprávny",
-      "invalid_password": "Zadané heslo je nesprávne",
-      "invalid_password_new_same_as_old": "Nové heslo sa musí líšiť od aktuálneho",
-      "invalid_phone_number_format": "Neplatný formát telefónneho čísla",
-      "invalid_phone_new_same_as_old": "Nové telefónne číslo sa musí líšiť od pôvodného",
-      "invalid_email_format": "Neplatný formát e-mailu",
-      "invalid_email_new_same_as_old": "Nový e-mail sa musí líšiť od aktuálneho"
+      "bad_request": "Požiadavka je neplatná alebo nesprávna.",
+      "invalid_json_syntax": "Neplatná syntax JSON.",
+      "invalid_properties": "Niektoré z poskytnutých hodnôt sú neplatné."
     },
     "format": {
-      "unsupported": "Nepodporovaný formát",
-      "max_size_exceeded": "Súbor je príliš veľký."
+      "unsupported": "Nepodporovaný formát.",
+      "max_size_exceeded": "Požiadavka je príliš veľká."
     },
-    "image": {
-      "max_size_exceeded": "Obrázok je príliš veľký. Maximálna povolená veľkosť je {{specs.maxSize}} {{specs.unit}}."
+    "email": {
+      "invalid_format": "Neplatný formát e-mailu."
+    },
+    "phone_number": {
+      "invalid_format": "Neplatný formát telefónneho čísla."
     }
   }
 }

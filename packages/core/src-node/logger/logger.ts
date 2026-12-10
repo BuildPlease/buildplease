@@ -1,19 +1,28 @@
-import { filterObject, isEmptyObject, isError, isObject, isPrimitive } from '@neutral/utils';
-import { resolvePath } from '@node/file';
+import { ALERT_KEY, makePrettyOptions } from '@internal/node/logger/pretty-options';
+import { isError } from '@neutral/error/is-error';
+import { filterObject, isEmptyObject, isObject } from '@neutral/utils/object-utils';
+import { isPrimitive } from '@neutral/utils/primitive';
+import { resolvePath } from '@node/file/file';
+import type { LogOptions } from '@node/logger/log-options';
+import type {
+  LoggerFileTransportOptions,
+  LoggerOptions,
+  LoggerStdoutTransportOptions,
+  LoggerTransportOptions,
+} from '@node/logger/logger-options';
 import pino, {
   type Bindings,
   type Level,
   type Logger as PinoLogger,
   type LoggerOptions as PinoLoggerOptions,
 } from 'pino';
+import pretty from 'pino-pretty';
 
-import type { LogOptions } from './log-options';
-import type {
-  LoggerFileTransportOptions,
-  LoggerOptions,
-  LoggerStdoutTransportOptions,
-  LoggerTransportOptions,
-} from './logger-options';
+const DEFAULT_ERROR_NAME = 'Error';
+const ERROR_NAME_KEY = 'name';
+const CIRCULAR_CAUSE = '[Circular]';
+const FILE_TARGET = 'pino/file';
+const STDOUT_DESCRIPTOR = 1;
 
 export interface Logger {
   readonly instance: PinoLogger;
@@ -22,6 +31,7 @@ export interface Logger {
   debug(title: string, options?: LogOptions): void;
   trace(title: string, options?: LogOptions): void;
   warn(title: string, options?: LogOptions): void;
+  alert(title: string, options?: LogOptions): void;
   error(title: string, options?: LogOptions): void;
   fatal(title: string, options?: LogOptions): void;
 
@@ -51,6 +61,10 @@ export class LoggerImpl implements Logger {
     this.log('warn', title, options);
   }
 
+  public alert(title: string, options?: LogOptions): void {
+    this.log('warn', title, options, true);
+  }
+
   public error(title: string, options?: LogOptions): void {
     this.log('error', title, options);
   }
@@ -63,11 +77,20 @@ export class LoggerImpl implements Logger {
     return this.instance.child(bindings);
   }
 
-  private log(level: Level, title: string, options?: LogOptions): void {
-    this.instance[level]({
+  private log(level: Level, title: string, options?: LogOptions, alert = false): void {
+    writeLog(() => {
+      const record = this.makeRecord(title, options);
+      if (alert) record[ALERT_KEY] = true;
+
+      this.instance[level](record);
+    });
+  }
+
+  private makeRecord(title: string, options?: LogOptions): Record<string, unknown> {
+    return {
       msg: title,
       ...this.formatLogOptions(options),
-    });
+    };
   }
 
   private formatLogOptions(options?: LogOptions): Record<string, unknown> {
@@ -81,24 +104,8 @@ export class LoggerImpl implements Logger {
     });
   }
 
-  private formatUnknown(value: unknown): unknown {
-    if (isError(value)) {
-      const base: Record<string, unknown> = {
-        type: value.constructor.name,
-        message: value.message,
-      };
-
-      if (this.options.debug && value.stack) {
-        base.stack = value.stack;
-      }
-
-      for (const [key, property] of Object.entries(value)) {
-        if (!(key in base)) base[key] = property;
-      }
-
-      const normalized = this.normalizeObject(base);
-      return isEmptyObject(normalized) ? undefined : normalized;
-    }
+  private formatUnknown(value: unknown, causes: readonly Error[] = []): unknown {
+    if (isError(value)) return this.formatError(value, causes);
 
     if (Buffer.isBuffer(value)) return '[Buffer]';
 
@@ -133,6 +140,30 @@ export class LoggerImpl implements Logger {
     return String(value);
   }
 
+  private formatError(error: Error, causes: readonly Error[]): unknown {
+    if (causes.includes(error)) return CIRCULAR_CAUSE;
+
+    const formatted: Record<string, unknown> = {
+      type: resolveErrorType(error),
+      message: error.message,
+    };
+
+    if (error.stack) {
+      formatted.stack = error.stack;
+    }
+
+    for (const [key, property] of Object.entries(error)) {
+      if (key === ERROR_NAME_KEY || key in formatted) continue;
+
+      formatted[key] = property;
+    }
+
+    formatted.cause = this.formatUnknown(error.cause, [...causes, error]);
+
+    const normalized = this.normalizeObject(formatted);
+    return isEmptyObject(normalized) ? undefined : normalized;
+  }
+
   private normalizeObject(value: object): Record<string, unknown> {
     return filterObject(Object.fromEntries(Object.entries(value)), {
       filterNull: true,
@@ -158,15 +189,17 @@ export class LoggerImpl implements Logger {
       level: level,
       enabled: true,
       timestamp: true,
-      transport: {
-        targets: this.makeTransportTargets(transports),
+      hooks: {
+        logMethod(args, method) {
+          writeLog(() => method.apply(this, args));
+        },
       },
     };
 
-    return pino(options);
+    return pino(options, pino.multistream(this.makeStreams(transports)));
   }
 
-  private makeTransportTargets(input: readonly LoggerTransportOptions[]): pino.TransportTargetOptions[] {
+  private makeStreams(input: readonly LoggerTransportOptions[]): pino.StreamEntry[] {
     if (input.filter((transport) => transport.type === 'stdout').length > 1) {
       throw new Error('[Logger] Multiple stdout transports are not supported.');
     }
@@ -174,10 +207,10 @@ export class LoggerImpl implements Logger {
     return input.map((transportConfig) => {
       switch (transportConfig.type) {
         case 'stdout':
-          return this.makeStdoutTransportTarget(transportConfig);
+          return this.makeStdoutStream(transportConfig);
 
         case 'file':
-          return this.makeFileTransportTarget(transportConfig);
+          return this.makeFileStream(transportConfig);
 
         default:
           throw new Error('[Logger] Unsupported transport type.');
@@ -185,22 +218,20 @@ export class LoggerImpl implements Logger {
     });
   }
 
-  private makeStdoutTransportTarget(config: LoggerStdoutTransportOptions): pino.TransportTargetOptions {
+  private makeStdoutStream(config: LoggerStdoutTransportOptions): pino.StreamEntry {
     const level = this.makeTransportLevel(config.level);
 
     switch (config.format) {
       case 'pretty':
         return {
-          target: 'pino-pretty',
           level: level,
-          options: config.pretty,
+          stream: pretty(makePrettyOptions(config.pretty)),
         };
 
       case 'json':
         return {
-          target: 'pino/file',
           level: level,
-          options: { destination: 1 },
+          stream: pino.transport({ target: FILE_TARGET, options: { destination: STDOUT_DESCRIPTOR } }),
         };
 
       default:
@@ -208,14 +239,13 @@ export class LoggerImpl implements Logger {
     }
   }
 
-  private makeFileTransportTarget(config: LoggerFileTransportOptions): pino.TransportTargetOptions {
+  private makeFileStream(config: LoggerFileTransportOptions): pino.StreamEntry {
     const level = this.makeTransportLevel(config.level);
     const destination = resolvePath(process.cwd(), config.path);
 
     return {
-      target: 'pino/file',
       level: level,
-      options: { destination: destination, mkdir: true },
+      stream: pino.transport({ target: FILE_TARGET, options: { destination: destination, mkdir: true } }),
     };
   }
 
@@ -248,5 +278,23 @@ export class LoggerImpl implements Logger {
     }
 
     return lowest;
+  }
+}
+
+function resolveErrorType(error: Error): string {
+  if (error.name !== DEFAULT_ERROR_NAME) return error.name;
+
+  return error.constructor.name;
+}
+
+function writeLog(write: () => void): void {
+  try {
+    write();
+  } catch (error) {
+    try {
+      console.error('[Logger] Failed to write log:', error);
+    } catch {
+      // Do not retry through a failing logger or diagnostic output.
+    }
   }
 }

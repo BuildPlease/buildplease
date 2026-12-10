@@ -1,4 +1,3 @@
-export * from './configs';
-export * from './config';
-export * from './controller';
-export * from './define';
+export * from './apikit-config';
+export * from './configuration-controller';
+export * from './define-apikit-config';

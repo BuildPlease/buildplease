@@ -1,15 +1,18 @@
-import { execFile as execFileCallback, spawn } from 'node:child_process';
-import { appendFile, readFile } from 'node:fs/promises';
-import path from 'node:path';
+import { spawn } from 'node:child_process';
+import { appendFile } from 'node:fs/promises';
 import process from 'node:process';
-import { promisify } from 'node:util';
 
-const execFile = promisify(execFileCallback);
+import {
+  type PackageIdentity,
+  type WorkspacePackage,
+  getErrorMessage,
+  loadPublicPackages,
+  loadPublishedPackages,
+  root,
+  runCapture,
+} from './shared.ts';
 
-const root = process.cwd();
-const summaryPath = path.resolve(root, 'pnpm-publish-summary.json');
-
-const commitParser = 'conventional-commits-parser@7.1.2';
+const commitParser = 'conventional-commits-parser';
 const commitSeparator = '\x1e';
 const headerPattern = String.raw`^(\w*)(?:\(([\w$@.\-*/ ]*)\))?!?: (.*)$`;
 
@@ -21,19 +24,9 @@ const sections = {
   refactor: 'Refactoring',
 } as const;
 
-type PackageIdentity = {
-  name: string;
-  version: string;
-};
-
 type Release = PackageIdentity & {
   tag: string;
   notes: string;
-};
-
-type PackageManifest = {
-  name?: unknown;
-  version?: unknown;
 };
 
 type ParsedCommit = {
@@ -62,43 +55,19 @@ try {
   process.exitCode = 1;
 }
 
-async function loadPublishedPackages(): Promise<PackageIdentity[]> {
-  const summary = await readJson<{ publishedPackages?: unknown }>(summaryPath);
-
-  if (!Array.isArray(summary.publishedPackages)) {
-    throw new Error('pnpm-publish-summary.json is missing publishedPackages.');
-  }
-
-  return summary.publishedPackages.map((pkg) => {
-    if (!pkg || typeof pkg !== 'object') {
-      throw new Error('pnpm-publish-summary.json contains an invalid published package.');
-    }
-
-    const { name, version } = pkg as Partial<PackageIdentity>;
-
-    if (typeof name !== 'string' || typeof version !== 'string') {
-      throw new Error('pnpm-publish-summary.json contains an invalid published package.');
-    }
-
-    return { name: name, version: version };
-  });
-}
-
 async function prepareReleases(publishedPackages: PackageIdentity[]): Promise<Release[]> {
-  return Promise.all(publishedPackages.map(prepareRelease));
+  if (publishedPackages.length === 0) return [];
+
+  const workspacePackages = await loadPublicPackages();
+
+  return Promise.all(publishedPackages.map((pkg) => prepareRelease(pkg, workspacePackages)));
 }
 
-async function prepareRelease(pkg: PackageIdentity): Promise<Release> {
+async function prepareRelease(pkg: PackageIdentity, workspacePackages: WorkspacePackage[]): Promise<Release> {
   const shortName = pkg.name.split('/').at(-1);
   if (!shortName) throw new Error(`Invalid package name: ${pkg.name}`);
 
-  const packagePath = `packages/${shortName}`;
-  const manifest = await readJson<PackageManifest>(path.resolve(root, packagePath, 'package.json'));
-
-  if (manifest.name !== pkg.name || manifest.version !== pkg.version) {
-    throw new Error(`Release summary does not match ${packagePath}/package.json for ${pkg.name}@${pkg.version}.`);
-  }
-
+  const packagePath = getPackageDirectory(pkg, workspacePackages);
   const tag = `${shortName}@${pkg.version}`;
 
   if (await exists('git', ['rev-parse', '--verify', '--quiet', `refs/tags/${tag}`])) {
@@ -119,22 +88,36 @@ async function prepareRelease(pkg: PackageIdentity): Promise<Release> {
   };
 }
 
+function getPackageDirectory(pkg: PackageIdentity, workspacePackages: WorkspacePackage[]): string {
+  const workspacePackage = workspacePackages.find((item) => item.name === pkg.name);
+
+  if (!workspacePackage) throw new Error(`Published package is not in the workspace: ${pkg.name}`);
+
+  if (workspacePackage.version !== pkg.version) {
+    throw new Error(
+      `Release summary does not match ${workspacePackage.directory}/package.json for ${pkg.name}@${pkg.version}.`,
+    );
+  }
+
+  return workspacePackage.directory;
+}
+
 async function pushGitTags(releases: Release[]): Promise<void> {
   if (releases.length === 0) return;
 
-  const commit = await run('git', ['rev-parse', 'HEAD']);
+  const commit = await runCapture('git', ['rev-parse', 'HEAD']);
 
   for (const release of releases) {
-    await run('git', ['check-ref-format', `refs/tags/${release.tag}`]);
-    await run('git', ['tag', release.tag, commit]);
+    await runCapture('git', ['check-ref-format', `refs/tags/${release.tag}`]);
+    await runCapture('git', ['tag', release.tag, commit]);
   }
 
-  await run('git', ['push', '--atomic', 'origin', ...releases.map((release) => `refs/tags/${release.tag}`)]);
+  await runCapture('git', ['push', '--atomic', 'origin', ...releases.map((release) => `refs/tags/${release.tag}`)]);
 }
 
 async function createGitHubReleases(releases: Release[]): Promise<void> {
   for (const release of releases) {
-    await run('gh', [
+    await runCapture('gh', [
       'release',
       'create',
       release.tag,
@@ -148,12 +131,19 @@ async function createGitHubReleases(releases: Release[]): Promise<void> {
 }
 
 async function findPreviousTag(shortName: string): Promise<string | undefined> {
-  const packageTags = await run('git', ['tag', '--merged', 'HEAD', '--list', `${shortName}@*`, '--sort=-v:refname']);
+  const packageTags = await runCapture('git', [
+    'tag',
+    '--merged',
+    'HEAD',
+    '--list',
+    `${shortName}@*`,
+    '--sort=-v:refname',
+  ]);
 
   const previousPackageTag = packageTags.split('\n').find(Boolean);
   if (previousPackageTag) return previousPackageTag;
 
-  const legacyTags = await run('git', ['tag', '--merged', 'HEAD', '--list', 'v[0-9]*', '--sort=-v:refname']);
+  const legacyTags = await runCapture('git', ['tag', '--merged', 'HEAD', '--list', 'v[0-9]*', '--sort=-v:refname']);
 
   return legacyTags.split('\n').find(Boolean);
 }
@@ -165,7 +155,7 @@ async function generateReleaseNotes(
 ): Promise<string> {
   const range = previousTag ? `${previousTag}..HEAD` : 'HEAD';
 
-  const log = await run('git', ['log', '--no-merges', '--format=%H%x1f%B%x1e', range, '--', packagePath]);
+  const log = await runCapture('git', ['log', '--no-merges', '--format=%H%x1f%B%x1e', range, '--', packagePath]);
 
   const commits = log
     .split('\x1e')
@@ -242,7 +232,7 @@ async function parseCommits(messages: string[]): Promise<ParsedCommit[]> {
   const output = await runWithInput(
     'pnpm',
     [
-      'dlx',
+      'exec',
       commitParser,
       '--separator',
       commitSeparator,
@@ -278,28 +268,11 @@ async function writeSummary(releases: Release[]): Promise<void> {
 
 async function exists(command: string, args: string[]): Promise<boolean> {
   try {
-    await execFile(command, args, {
-      cwd: root,
-      encoding: 'utf8',
-    });
+    await runCapture(command, args);
 
     return true;
   } catch {
     return false;
-  }
-}
-
-async function run(command: string, args: string[]): Promise<string> {
-  try {
-    const { stdout } = await execFile(command, args, {
-      cwd: root,
-      encoding: 'utf8',
-      maxBuffer: 16 * 1024 * 1024,
-    });
-
-    return stdout.trim();
-  } catch (error) {
-    throw new Error(`${command} ${args.join(' ')} failed: ${getErrorMessage(error)}`);
   }
 }
 
@@ -339,12 +312,4 @@ async function runWithInput(command: string, args: string[], input: string): Pro
 
     child.stdin.end(input);
   });
-}
-
-async function readJson<T>(file: string): Promise<T> {
-  return JSON.parse(await readFile(file, 'utf8')) as T;
-}
-
-function getErrorMessage(error: unknown): string {
-  return error instanceof Error ? error.message : String(error);
 }

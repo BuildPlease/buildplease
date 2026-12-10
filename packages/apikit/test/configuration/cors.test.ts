@@ -1,8 +1,13 @@
 import { resolveConfiguration } from '@buildplease/core/node';
-import { ApiKitDefaults } from '@src-internal/configuration';
 import { describe, expect, it } from 'vitest';
 
-import { CorsConfiguration } from '@/configuration';
+import { CorsConfiguration } from '@/cors';
+
+const DEFAULT_OPTIONS = {
+  methods: ['GET', 'POST', 'PUT', 'PATCH', 'DELETE', 'OPTIONS'],
+  credentials: true,
+  optionsSuccessStatus: 200,
+};
 
 describe('CorsConfiguration', () => {
   it('resolves ApiKit defaults', async () => {
@@ -10,7 +15,7 @@ describe('CorsConfiguration', () => {
       enabled: false,
       allowAllOrigins: false,
       includeWwwSubdomain: true,
-      options: ApiKitDefaults.cors.options,
+      options: DEFAULT_OPTIONS,
     });
   });
 
@@ -28,7 +33,7 @@ describe('CorsConfiguration', () => {
       allowAllOrigins: false,
       includeWwwSubdomain: true,
       options: {
-        ...ApiKitDefaults.cors.options,
+        ...DEFAULT_OPTIONS,
         origin: 'https://example.com',
         credentials: false,
       },

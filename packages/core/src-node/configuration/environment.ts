@@ -1,0 +1,96 @@
+import type { Environment } from '@neutral/environment';
+import { isPlainObject } from '@neutral/utils/object-utils';
+
+// MARK: - Public
+
+export interface EnvironmentDefinition {
+  /** Optional public/static alias for this environment. */
+  readonly alias?: string;
+
+  /** Optional dotenv file metadata for the consuming application. */
+  readonly file?: string;
+
+  /** Directory containing `file`. */
+  readonly fileDir?: string;
+}
+
+export type EnvironmentRegistry = Record<string, EnvironmentDefinition>;
+
+export type EnvironmentName<Environments extends EnvironmentRegistry> = keyof Environments & string;
+
+export type EnvironmentFromRegistry<Environments extends EnvironmentRegistry> = Environment<
+  EnvironmentName<Environments>
+>;
+
+export function validateEnvironmentName(value: string): string {
+  if (!value || /\s/u.test(value)) {
+    throw new Error('Environment name must be a non-empty string without whitespace.');
+  }
+
+  return value;
+}
+
+export function defineEnvironments<const Environments extends EnvironmentRegistry>(
+  environments: Environments,
+): Environments {
+  if (!isPlainObject(environments)) throw new Error('Environment registry must be an object.');
+
+  const entries = Object.entries(environments) as Array<[string, EnvironmentDefinition]>;
+
+  if (!entries.length) throw new Error('At least one environment must be defined.');
+
+  for (const [name, environment] of entries) {
+    validateEnvironmentName(name);
+    validateEnvironmentDefinition(name, environment);
+  }
+
+  return environments;
+}
+
+export function resolveEnvironment<Environments extends EnvironmentRegistry>(
+  environments: Environments,
+  name: string,
+): EnvironmentFromRegistry<Environments> {
+  validateEnvironmentName(name);
+  const environment = requireEnvironmentDefinition(environments, name);
+
+  return {
+    name: name as EnvironmentName<Environments>,
+    alias: environment.alias?.trim() || undefined,
+  };
+}
+
+function requireEnvironmentDefinition<Environments extends EnvironmentRegistry>(
+  environments: Environments,
+  name: string,
+): EnvironmentDefinition {
+  if (!Object.prototype.hasOwnProperty.call(environments, name)) {
+    throw new Error(`Environment "${name}" is not configured.`);
+  }
+
+  const environment = environments[name];
+
+  if (!environment) throw new Error(`Environment "${name}" is not configured.`);
+
+  return environment;
+}
+
+// MARK: - Private
+
+function validateEnvironmentDefinition(name: string, environment: EnvironmentDefinition): void {
+  if (!isPlainObject(environment)) {
+    throw new Error(`Environment definition must be an object for "${name}".`);
+  }
+
+  if (environment.alias !== undefined && (typeof environment.alias !== 'string' || !environment.alias.trim())) {
+    throw new Error(`Environment alias must not be empty for "${name}".`);
+  }
+
+  if (environment.file !== undefined && (typeof environment.file !== 'string' || !environment.file.trim())) {
+    throw new Error(`Environment file must not be empty for "${name}".`);
+  }
+
+  if (environment.fileDir !== undefined && (typeof environment.fileDir !== 'string' || !environment.fileDir.trim())) {
+    throw new Error(`Environment file directory must not be empty for "${name}".`);
+  }
+}

@@ -1,4 +1,4 @@
-import type { HttpError } from './http-error';
+import type { HttpError } from '@neutral/networking/http-error';
 
 /** Defines how a handled secured HTTP error affects queued request execution. */
 export type HttpErrorResolution = 'handle' | 'interrupt';

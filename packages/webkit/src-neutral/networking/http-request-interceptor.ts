@@ -1,6 +1,5 @@
 import type { Identity } from '@buildplease/core';
-
-import type { HttpRequestOptions } from './http-request-options';
+import type { HttpRequestOptions } from '@neutral/networking/http-request-options';
 
 /**
  * Modifies HTTP request options before a request is executed.

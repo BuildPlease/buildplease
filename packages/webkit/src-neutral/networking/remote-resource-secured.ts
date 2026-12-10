@@ -1,14 +1,16 @@
+import type { HttpClient } from '@neutral/networking/http-client';
+import { HttpError } from '@neutral/networking/http-error';
+import type { HttpRequestOptions } from '@neutral/networking/http-request-options';
+import type { RemoteEndpoint } from '@neutral/networking/remote-endpoint';
+import { RemoteResource } from '@neutral/networking/remote-resource';
 import { injectable } from 'inversify';
 
-import type { HttpClient } from './http-client';
-import { HttpError } from './http-error';
-import type { HttpRequestOptions } from './http-request-options';
-import type { RemoteEndpoint } from './remote-endpoint';
-import { RemoteResource } from './remote-resource';
-
 @injectable()
-export class SecuredRemoteResource<Input, Output> extends RemoteResource<Input, Output> {
-  public constructor(endpoint: RemoteEndpoint<Input, unknown, Output, unknown>, httpClient: HttpClient) {
+export class SecuredRemoteResource<Input, Output, Client = unknown> extends RemoteResource<Input, Output, Client> {
+  public constructor(
+    endpoint: RemoteEndpoint<Input, unknown, Output, unknown, Client>,
+    httpClient: HttpClient<Client>,
+  ) {
     super(endpoint, httpClient);
   }
 

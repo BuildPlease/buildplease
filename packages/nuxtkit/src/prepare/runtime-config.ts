@@ -12,7 +12,6 @@ export async function prepareRuntimeConfig(context: NuxtKitContext, nuxt: Nuxt):
   const defaults = {
     debug: options.debug,
     zodI18n: options.zodI18n,
-    components: options.components,
     errors: options.errors,
   } satisfies NuxtKitPublicRuntimeConfig;
 

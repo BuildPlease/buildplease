@@ -1,3 +1,4 @@
+import { ValidationSchemas } from '@buildplease/core';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { createI18n } from 'vue-i18n';
 import { z } from 'zod';
@@ -5,30 +6,27 @@ import { z } from 'zod';
 import csMessages from '@/src/runtime/l10n/locales/cs.json';
 import enMessages from '@/src/runtime/l10n/locales/en.json';
 import skMessages from '@/src/runtime/l10n/locales/sk.json';
-import { makeErrorMap } from '@/src/runtime/zod/shared/make-error-map';
+import { makeErrorMap } from '@/src/runtime/zod/make-error-map';
 import { resetNuxtKit, setNuxtKit } from '#test/mocks/internal-runtime';
 
-function setup(locale = 'en', keyPrefix = 'nuxtkit.zod') {
+const MESSAGES = { en: enMessages, sk: skMessages, cs: csMessages };
+
+function setup(locale = 'en', keyPrefix = 'nuxtkit.zod', messages: Partial<typeof MESSAGES> = MESSAGES) {
   setNuxtKit({
     logger: { error: vi.fn() },
-    debug: false,
     config: {
       zodI18n: { keyPrefix: keyPrefix },
       errors: {
         genericErrorKey: 'nuxtkit.error.generic',
-        genericMessageFallback: 'Something went wrong',
       },
     },
-    isSSR: false,
-    isClient: true,
-    makeSymbol: (key) => Symbol.for('test.nuxtkit.' + key),
   });
 
   const i18n = createI18n({
     legacy: false,
     locale: locale,
     fallbackLocale: 'en',
-    messages: { en: enMessages, sk: skMessages, cs: csMessages },
+    messages: messages,
   });
   const errorMap = makeErrorMap(i18n.global);
 
@@ -62,6 +60,14 @@ describe('makeErrorMap', () => {
     expect(message(z.string().startsWith('AB'), 'cd')).toBe('Začnite text výrazom „AB“.');
     i18n.setMissingHandler((_, key) => 'Missing translation: ' + key);
     expect(message(z.hash('sha256'), 'bad')).toBe('Skontrolujte formát zadanej hodnoty.');
+  });
+
+  it('uses complete messages for the core date and time schemas', () => {
+    const { message } = setup();
+    expect(message(ValidationSchemas.LocalDate, '2030-02-31')).toBe('Enter a valid date.');
+    expect(message(ValidationSchemas.LocalTime, '25:00')).toBe('Enter a valid time.');
+    expect(message(ValidationSchemas.TimeZone, 'Mars/Olympus')).toBe('Enter a valid time zone.');
+    expect(message(ValidationSchemas.Weekday, 8)).toBe('Choose one of the available options.');
   });
 
   it.each([
@@ -107,7 +113,7 @@ describe('makeErrorMap', () => {
     expect(message(z.number().lt(3), 3)).toBe('Zadajte hodnotu menšiu ako 3.');
     expect(message(z.string().max(0), 'A')).toBe('Zadajte najviac 0 znakov.');
     expect(message(z.array(z.string()).length(2), [])).toBe('Zadajte presne 2 položky.');
-    expect(message(z.file().max(2), new File(['abc'], 'plain.txt'))).toBe('Súbor môže mať najviac 2 bajty.');
+    expect(message(z.file().max(2), new File(['abc'], 'plain.txt'))).toBe('Vyberte súbor s veľkosťou najviac 2 bajty.');
   });
 
   it('keeps implementation keys and values out of messages for lookups and nested issues', () => {
@@ -139,6 +145,12 @@ describe('makeErrorMap', () => {
     i18n.locale.value = 'en';
     expect(message(z.email(), 'bad')).toBe('Enter your account email.');
     expect(message(schema, 'bad')).toBe('Enter your work email.');
+  });
+
+  it('leaves the message to zod when no text exists', () => {
+    const { message } = setup('de', 'nuxtkit.zod', {});
+    const schema = z.email();
+    expect(message(schema, 'bad')).toBe(schema.safeParse('bad').error?.issues[0]?.message);
   });
 
   it('uses the fallback language for plural selection when the active locale has no messages', () => {

@@ -7,6 +7,7 @@ import { APIKIT_OUTPUT_DIRECTORY } from '@src-internal/configuration/apikit-outp
 import { generateBarrel } from '@src-internal/generator/steps/generate-barrel';
 import { generateBuild, makeBuild } from '@src-internal/generator/steps/generate-build';
 import { generateEnvironment } from '@src-internal/generator/steps/generate-environment';
+import { generateEnvironmentFile } from '@src-internal/generator/steps/generate-environment-file';
 import { afterEach, describe, expect, it } from 'vitest';
 
 describe('ApiKit generator', () => {
@@ -62,10 +63,12 @@ describe('ApiKit generator', () => {
 
     generateBuild(build, outputDir);
     generateEnvironment(environments, outputDir);
+    generateEnvironmentFile(environments, outputDir);
     generateBarrel(outputDir);
 
     const buildSource = await readFile(join(outputDir, 'build.ts'), 'utf8');
     const environmentSource = await readFile(join(outputDir, 'environment.ts'), 'utf8');
+    const environmentFileSource = await readFile(join(outputDir, 'environment-file.ts'), 'utf8');
     const indexSource = await readFile(join(outputDir, 'index.ts'), 'utf8');
 
     expect(buildSource).toContain("import type { Build as BuildContract } from '@buildplease/core';");
@@ -80,6 +83,10 @@ describe('ApiKit generator', () => {
     expect(environmentSource).toContain('Environment[\"pre-production\"]');
     expect(environmentSource).not.toContain('.env.test');
     expect(environmentSource).not.toContain('fileDir');
+
+    expect(environmentFileSource).toBe(
+      "export const EnvironmentFiles = {\n  'test': '.env.test',\n  'production': '.env.production',\n} as const;\n",
+    );
 
     expect(indexSource).toBe("export * from './build.js';\nexport * from './environment.js';\n");
   });

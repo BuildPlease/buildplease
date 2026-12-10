@@ -18,9 +18,9 @@ Follow KISS, SOLID, DRY, and YAGNI. Keep rules practical, they exist to make beh
 
 ### Structure
 
-- `rules/architecture/` — structure, dependencies, configuration, bundling, imports, naming, identity, localization, resources, and infrastructure.
-- `rules/testing/` — testing strategy and ownership.
-- `rules/security/` — security and cryptography contracts.
+- `rules/architecture/` - structure, dependencies, configuration, bundling, imports, naming, identity, localization, resources, and infrastructure.
+- `rules/testing/` - testing strategy and ownership.
+- `rules/security/` - security and cryptography contracts.
 
 Rules describe the preferred shape directly. `GOOD` and `BAD` examples are used only when they make a boundary clearer.
 
@@ -44,6 +44,8 @@ chore: update tooling
 ```
 
 Use a package scope when the change belongs to a specific package. Use `!` or a `BREAKING CHANGE:` footer for breaking changes. Pull request titles should follow the same convention.
+
+For a coordinated monorepo refactor, intermediate commits may be transitional. Validate the complete pull request head before merging; do not add temporary compatibility layers solely to make intermediate commits buildable.
 
 ## Validation
 
