@@ -1,12 +1,18 @@
-# @buildplease/core
+<div align="center">
+  <h1>@buildplease/core</h1>
+  <p>Core provides the shared application foundation and configuration primitives.</p>
+  <hr>
+</div>
 
-Core provides the shared application foundation and configuration primitives.
+<br>
 
 ## Installation
 
 ```bash
 pnpm add @buildplease/core
 ```
+
+<br>
 
 ## Configuration
 
@@ -26,6 +32,8 @@ const server = await resolveConfiguration(ServerConfiguration, {
 });
 ```
 
+<br>
+
 ## Application runtime
 
 Use the explicit runtime surface:
@@ -34,6 +42,8 @@ Use the explicit runtime surface:
 import { CoreApplication } from '@buildplease/core/browser';
 // or: @buildplease/core/node
 ```
+
+<br>
 
 ## License
 

@@ -57,4 +57,4 @@ Release notes are generated per package from Conventional Commits that changed t
 Package relevance is based on changed paths, not commit scope. Root and shared repository changes are not propagated to package release notes.
 
 Breaking changes are detected from both `type!:` / `type(scope)!:` headers and `BREAKING CHANGE:` notes.
-User-facing notes include breaking changes, features, fixes, performance changes, and refactors. Documentation, CI, test, build, and chore commits are omitted.
+User-facing notes include breaking changes, features, fixes, performance changes, and refactors. Documentation, CI, test, build, and chore commits are omitted unless explicitly marked as breaking changes.

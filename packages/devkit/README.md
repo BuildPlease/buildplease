@@ -1,12 +1,18 @@
-# @buildplease/devkit
+<div align="center">
+  <h1>@buildplease/devkit</h1>
+  <p>DevKit provides shared development tooling for TypeScript repositories.</p>
+  <hr>
+</div>
 
-DevKit provides shared development tooling for TypeScript repositories.
+<br>
 
 ## Installation
 
 ```bash
 pnpm add -D @buildplease/devkit
 ```
+
+<br>
 
 ## Configuration
 
@@ -23,6 +29,8 @@ export default defineDevKitConfig({
 });
 ```
 
+<br>
+
 ## Commands
 
 ```bash
@@ -36,7 +44,11 @@ pnpm exec devkit run lint
 pnpm exec devkit run lint-fix
 ```
 
-`clean.targets` and `clean.directories` must be relative paths inside the repository and owning project, respectively. All selected paths are validated before deletion; existing paths resolving outside their owner are rejected.
+> [!CAUTION]
+> `clean.targets` and `clean.directories` must be relative paths inside the repository and owning project, respectively. All selected paths are validated before deletion; existing paths resolving outside their owner are rejected.
+> `clean-deep` is a separate destructive command; run it only from the intended repository root.
+
+<br>
 
 ## License
 

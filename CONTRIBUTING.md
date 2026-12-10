@@ -45,6 +45,8 @@ chore: update tooling
 
 Use a package scope when the change belongs to a specific package. Use `!` or a `BREAKING CHANGE:` footer for breaking changes. Pull request titles should follow the same convention.
 
+For a coordinated monorepo refactor, intermediate commits may be transitional. Validate the complete pull request head before merging; do not add temporary compatibility layers solely to make intermediate commits buildable.
+
 ## Validation
 
 Run the checks relevant to your change before opening a pull request:
