@@ -1,7 +1,7 @@
 import { fileURLToPath } from 'node:url';
 
-import { loadDevKitConfig, resolveDevKitConfig } from '../../src-internal/configuration';
-import { runNodeBin } from './run-bin';
+import { runNodeBin } from '@src-cli/commands/run-bin';
+import { loadDevKitConfig, resolveDevKitConfig } from '@src-internal/configuration';
 
 const DEFAULT_DEPENDENCY_TYPES = ['prod', 'dev', 'optional', 'peer'] as const;
 

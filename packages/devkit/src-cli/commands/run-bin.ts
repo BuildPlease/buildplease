@@ -37,8 +37,8 @@ export async function runExecutable(command: string, args: readonly string[]): P
       stdio: 'inherit',
     });
   } catch (error) {
-    if (typeof (error as { readonly exitCode?: unknown })?.exitCode === 'number') {
-      throw new CommandFailedError(command, (error as { readonly exitCode: number }).exitCode);
+    if (typeof error === 'object' && error !== null && 'exitCode' in error && typeof error.exitCode === 'number') {
+      throw new CommandFailedError(command, error.exitCode);
     }
 
     throw error;

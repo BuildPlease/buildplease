@@ -19,7 +19,3 @@ export function assertKnownOptions(
     throw new Error(`Unsupported ${commandName} option: ${formatUnknownOption(unknownKey)}`);
   }
 }
-
-export function isEnabled(value: unknown): boolean {
-  return value === true || value === '' || value === 'true';
-}

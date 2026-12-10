@@ -1,5 +1,6 @@
-import type { DevKitConfig, DevKitConfigMode } from '../../src/configuration';
-import { DevKitDefaults } from './defaults';
+import { DevKitDefaults } from '@src-internal/configuration/defaults';
+
+import type { DevKitConfig, DevKitConfigMode } from '@/configuration';
 
 export interface ResolvedDevKitConfig {
   readonly ignore: readonly string[];

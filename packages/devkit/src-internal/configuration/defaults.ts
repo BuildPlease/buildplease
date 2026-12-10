@@ -1,4 +1,4 @@
-import type { DevKitConfigMode } from '../../src/configuration';
+import type { DevKitConfigMode } from '@/configuration';
 
 export const DevKitDefaults = {
   mode: 'extend' satisfies DevKitConfigMode,

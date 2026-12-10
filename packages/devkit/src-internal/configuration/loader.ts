@@ -1,10 +1,10 @@
 import fs from 'node:fs';
 
-import { ensureDirectory, resolvePath } from '@buildplease/core/node';
+import { resolveDirectory, resolvePath } from '@buildplease/core/node';
 import { createJiti } from 'jiti';
 
-import type { DevKitConfig } from '../../src/configuration';
-import { defineDevKitConfig } from '../../src/configuration';
+import type { DevKitConfig } from '@/configuration';
+import { defineDevKitConfig } from '@/configuration';
 
 const CONFIG_EXTENSIONS = ['.ts', '.mts', '.cts', '.js', '.mjs', '.cjs', '.json'] as const;
 const CONFIG_NAME = 'devkit.config';
@@ -32,7 +32,7 @@ export async function loadDevKitConfig(options: LoadDevKitConfigOptions = {}): P
   }
 
   try {
-    const config = await loadConfigExport<unknown>(rootDir, configFilePath);
+    const config = await loadConfigExport(rootDir, configFilePath);
 
     return {
       config: assertDevKitConfig(config, configFilePath),
@@ -47,7 +47,7 @@ export async function loadDevKitConfig(options: LoadDevKitConfigOptions = {}): P
 function resolveRootDir(dir?: string): string {
   const rootDir = dir ? resolvePath(process.cwd(), dir) : process.cwd();
 
-  ensureDirectory(rootDir);
+  resolveDirectory(rootDir);
 
   return rootDir;
 }
@@ -64,7 +64,7 @@ function resolveConfigFilePath(rootDir: string, configName: string): string | un
   return undefined;
 }
 
-async function loadConfigExport<Config>(rootDir: string, configFilePath: string): Promise<Config> {
+async function loadConfigExport(rootDir: string, configFilePath: string): Promise<unknown> {
   const jiti = createJiti(rootDir, {
     interopDefault: true,
     extensions: [...CONFIG_EXTENSIONS],
@@ -73,7 +73,7 @@ async function loadConfigExport<Config>(rootDir: string, configFilePath: string)
   return jiti.import(configFilePath, {
     try: true,
     default: true,
-  }) as Promise<Config>;
+  });
 }
 
 function assertDevKitConfig(input: unknown, filePath: string): DevKitConfig {
