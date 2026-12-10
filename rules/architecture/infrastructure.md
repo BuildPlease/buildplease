@@ -26,3 +26,5 @@ explicit deployment input
 - Infrastructure operations are deterministic and idempotent.
 - Destructive operations resolve an explicit target first.
 - Secrets, non-secret configuration and topology stay separate.
+- A process fails fast only while it starts: a startup error ends it with exit code 1, and the orchestrator restarts it. After startup an error stays the error of one request.
+- `SIGTERM` and `SIGINT` shut a process down gracefully.

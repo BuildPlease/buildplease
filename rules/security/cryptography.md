@@ -23,5 +23,5 @@ password      -> Argon2id
 - Enumerable low-entropy values use keyed protection.
 - Use constant-time comparison where applicable.
 - Keys/secrets stay outside persisted application data and source control.
-- Logs, telemetry and errors exclude credentials, tokens and codes.
+- Deliberate operational diagnostics, telemetry and client-facing errors exclude credentials, tokens and codes. Explicitly enabled raw HTTP debug logging is a development diagnostic; keep it disabled in production and restrict access to its output.
 - Long-lived key changes use an explicit versioned rotation strategy.

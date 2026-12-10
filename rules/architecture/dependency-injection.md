@@ -43,3 +43,4 @@ export const Symbols = defineSymbols({
 - Do not add package-prefixed exports or branches such as `CoreSymbols`, `ApiKitSymbols`, `Symbols.Core.*` or `Symbols.ApiKit.*`.
 - Extend the nearest parent `Symbols` tree instead of copying or renaming inherited contracts.
 - Internal-only DI identifiers stay private in `InternalSymbols`.
+- Feature assemblies are grouped in `src-internal/di/assemblies/<feature>.ts` (or the matching runtime owner, e.g. `src-internal/neutral/di/assemblies/date-time.ts`). Implementations stay with their owning features. Package-level assemblies needed by other packages remain public.
