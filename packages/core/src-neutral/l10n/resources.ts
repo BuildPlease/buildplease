@@ -1,21 +1,5 @@
-import { defineL10n } from './define-l10n';
-import { defineL10nResource } from './define-l10n-resource';
-import cs from './locales/cs.json';
-import en from './locales/en.json';
-import sk from './locales/sk.json';
+import { defineL10nResource } from '@neutral/l10n/define-l10n-resource';
 
 export const CoreL10nResource = defineL10nResource({
-  resources: {
-    en: {
-      core: en,
-    },
-    sk: {
-      core: sk,
-    },
-    cs: {
-      core: cs,
-    },
-  },
+  resources: {},
 });
-
-export const CoreL10n = defineL10n(CoreL10nResource);

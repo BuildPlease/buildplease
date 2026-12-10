@@ -1,7 +1,8 @@
-import { FormatterAssembly } from '@internal/neutral/di/assemblies/formatter';
+import { DateTimeAssembly } from '@internal/neutral/di/assemblies/date-time';
+import { TimeIntervalAssembly } from '@internal/neutral/di/assemblies/time-interval';
+import { UnitAssembly } from '@internal/neutral/di/assemblies/unit';
 import type { Container } from 'inversify';
 
-export type { Container } from 'inversify';
 export type AssemblyContainer = Container;
 
 export interface Assembly {
@@ -10,6 +11,8 @@ export interface Assembly {
 
 export class CoreAssembly implements Assembly {
   public assemble(container: AssemblyContainer): void {
-    new FormatterAssembly().assemble(container);
+    new DateTimeAssembly().assemble(container);
+    new TimeIntervalAssembly().assemble(container);
+    new UnitAssembly().assemble(container);
   }
 }

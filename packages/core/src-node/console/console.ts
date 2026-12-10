@@ -1,7 +1,6 @@
+import type { ConsoleOptions } from '@node/console/console-options';
 import { type ConsolaInstance, createConsola } from 'consola';
 import { colors } from 'consola/utils';
-
-import type { ConsoleOptions } from './console-options';
 
 export interface ConsolePanelRow {
   readonly label: string;

@@ -1,5 +1,7 @@
 import z from 'zod';
 
+import { toPascalCase } from '../../src-neutral/utils/string-utils';
+
 // MARK: - PackageName (identity)
 export interface PackageNameModel {
   readonly original: string;
@@ -82,14 +84,9 @@ function toSnake(words: string[]): string {
 function toCamel(words: string[]): string {
   if (words.length === 0) return '';
   const [first, ...rest] = words;
-  return first + rest.map(capitalize).join('');
+  return first + toPascal(rest);
 }
 
 function toPascal(words: string[]): string {
-  return words.map(capitalize).join('');
-}
-
-function capitalize(word: string): string {
-  if (word.length === 0) return '';
-  return word.charAt(0).toUpperCase() + word.slice(1);
+  return toPascalCase(toKebab(words));
 }

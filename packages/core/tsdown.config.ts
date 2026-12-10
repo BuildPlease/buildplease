@@ -1,7 +1,7 @@
 import { type CopyEntry, defineConfig } from 'tsdown';
 
 import { makeDependencyBundlingPolicy } from './src-node/bundling/make-dependency-bundling-policy';
-import { resolvePath } from './src-node/file/file-sync';
+import { resolvePath } from './src-node/file/file';
 import { loadPackageJSON } from './src-node/package-json/load-package';
 
 const outDir = 'dist';

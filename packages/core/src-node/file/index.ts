@@ -1,2 +1,1 @@
-export * from './file-sync';
-export * from './file-async';
+export * from './file';

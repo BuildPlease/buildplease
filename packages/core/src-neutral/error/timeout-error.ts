@@ -1,28 +1,12 @@
 import { FrameworkIdentity } from '@buildplease/identity';
+import { type IdentifiedErrorOptions, IdentifiedError } from '@neutral/error/identified-error';
 
-const Identity = Symbol.for(`${FrameworkIdentity.name}.TimeoutError`);
+export class TimeoutError extends IdentifiedError {
+  protected static override readonly identity = Symbol.for(`${FrameworkIdentity.name}.TimeoutError`);
 
-export class TimeoutError extends Error {
   public readonly code = 'TIMEOUT';
 
-  constructor(opts: { message?: string; cause?: unknown } = {}) {
-    const { message = 'Request timeout', cause } = opts;
-    super(message);
-    Object.defineProperty(this, Identity, {
-      value: true,
-      enumerable: false,
-      configurable: false,
-      writable: false,
-    });
-    this.name = 'TimeoutError';
-    if (cause !== undefined) this.cause = cause;
-  }
-
-  public static override [Symbol.hasInstance](value: unknown): boolean {
-    if (this !== TimeoutError) {
-      return Function.prototype[Symbol.hasInstance].call(this, value);
-    }
-
-    return typeof value === 'object' && value !== null && Identity in value;
+  public constructor(options: IdentifiedErrorOptions = {}) {
+    super('TimeoutError', options.message ?? 'Request timeout', options.cause);
   }
 }

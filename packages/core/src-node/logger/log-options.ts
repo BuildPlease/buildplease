@@ -1,4 +1,4 @@
-import type { LogFlag } from './log-flag';
+import type { LogFlag } from '@node/logger/log-flag';
 
 export interface LogOptions {
   readonly flag?: LogFlag;

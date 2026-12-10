@@ -13,6 +13,7 @@
       "@browser/*": ["./src-browser/*"],
       "@node/*": ["./src-node/*"],
       "@internal/neutral/*": ["./src-internal/neutral/*"],
+      "@internal/node/*": ["./src-internal/node/*"],
       "@src-testing/*": ["./src-testing/*"],
       "#l10n": ["./src-neutral/l10n/index.ts"],
       "#resources": ["./resources/index.ts"],

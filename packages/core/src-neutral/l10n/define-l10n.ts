@@ -1,5 +1,7 @@
-import type { L10nResource } from './define-l10n-resource';
-import type { L10nResources } from './l10n';
+import type { L10nResource } from '@neutral/l10n/define-l10n-resource';
+import type { L10nResources } from '@neutral/l10n/l10n';
+import { isRecord } from '@neutral/utils/object-utils';
+import { toPascalCase } from '@neutral/utils/string-utils';
 
 type L10nLocaleResource = Readonly<Record<string, unknown>>;
 
@@ -56,21 +58,12 @@ function makeKeyTree(
       throw new Error(`Duplicate L10n key property: ${[...prefix.map(toPascalCase), property].join('.')}`);
     }
 
-    const children = resources.map((resource) => resource[key]).filter(isRecord);
+    const children = resources
+      .filter((resource) => Object.hasOwn(resource, key))
+      .map((resource) => resource[key])
+      .filter(isRecord);
     result[property] = children.length > 0 ? makeKeyTree(children, path) : path.join('.');
   }
 
   return result;
-}
-
-function toPascalCase(value: string): string {
-  return value
-    .split(/[^a-zA-Z0-9]+/u)
-    .filter((part) => Boolean(part))
-    .map((part) => `${part.charAt(0).toUpperCase()}${part.slice(1)}`)
-    .join('');
-}
-
-function isRecord(value: unknown): value is Record<string, unknown> {
-  return typeof value === 'object' && value !== null && !Array.isArray(value);
 }
