@@ -7,11 +7,11 @@
       "outputs": ["dist/**", ".output/**", ".nuxt/**", "playground/.nuxt/**"],
     },
     "typecheck": {
-      "dependsOn": ["^typecheck"],
+      "dependsOn": ["^build", "build"],
       "outputs": [],
     },
     "test": {
-      "dependsOn": ["^test"],
+      "dependsOn": ["^build", "build"],
       "outputs": [],
     },
   },

@@ -10,7 +10,6 @@
     "typecheck": "vue-tsc --build --noEmit"
   },
   "dependencies": {
-    "@internationalized/date": "3.12.4",
     "zod": "catalog:"
   },
   "devDependencies": {

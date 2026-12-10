@@ -13,19 +13,19 @@ verifyDepsBeforeRun: false
 # Hoist dependencies for tools that require flat node_modules
 shamefullyHoist: false
 
-# Disable minimum package release age
-minimumReleaseAge: 0
+# Minimum package release age in minutes (one day)
+minimumReleaseAge: 1440
 
 packages:
   - packages/*
   - packages/*/playground
+  - scripts
 
 allowBuilds:
   '@parcel/watcher': true
   '@tailwindcss/oxide': true
   argon2: true
   esbuild: true
-  sharp: true
   unrs-resolver: true
   vue-demi: true
 
@@ -43,7 +43,6 @@ catalog:
   reflect-metadata: 0.2.2
   zod: 4.6.7
   jiti: 2.7.0
-  uuid: 14.0.3
 
   # Frontend
   '@nuxt/ui': 4.13.1

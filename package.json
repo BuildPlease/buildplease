@@ -14,13 +14,15 @@
     "dep:check": "devkit run dep-check",
     "dep:update": "devkit run dep-update",
     "format": "devkit run lint-fix && devkit run format-fix",
-    "preinstall": "npx only-allow pnpm",
+    "format:check": "devkit run format",
+    "lint": "devkit run lint",
     "test": "turbo run test --log-order=grouped",
     "typecheck": "turbo run typecheck --log-order=grouped"
   },
   "devDependencies": {
     "@buildplease/devkit": "workspace:*",
     "@types/node": "26.6.11",
+    "conventional-commits-parser": "7.1.2",
     "tsdown": "0.23.7",
     "turbo": "2.11.13",
     "typescript": "6.0.3",
