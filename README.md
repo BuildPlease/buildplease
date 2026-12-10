@@ -1,8 +1,8 @@
 <div align="center">
   <h1>BuildPlease</h1>
   <p><strong>A TypeScript application framework for Node.js and the browser, with its development tooling</strong></p>
-  <p><em>“Backend and frontend artifacts are fundamentally different by nature.<br>
-  BuildPlease does not try to hide that difference — it gives both the same foundation, and lets them diverge only where they truly must.”</em></p>
+  <p><em>"Backend and frontend artifacts are fundamentally different by nature.<br>
+  BuildPlease does not try to hide that difference - it gives both the same foundation, and lets them diverge only where they truly must."</em></p>
   <hr>
 </div>
 
@@ -28,7 +28,124 @@
 
 <br>
 
-## 2. 💻 Development
+## 2. 🚀 Quick start
+
+### 2.1 ApiKit
+
+[![Fastify](https://img.shields.io/badge/Fastify-000000?logo=fastify&logoColor=white)](https://fastify.dev/)
+
+Define the environments and the server in `environment.config.ts`:
+
+```ts
+import { defineApiKitConfig, defineEnvironments, defineSource } from '@buildplease/apikit';
+
+const environments = defineEnvironments({
+  test: { file: '.env.test' },
+  production: { file: '.env.production' },
+});
+
+const from = defineSource(environments);
+
+export default defineApiKitConfig(environments, {
+  server: {
+    host: from.env('SERVER_HOST').default('127.0.0.1'),
+    port: from.env('SERVER_PORT').default('30000'),
+  },
+});
+```
+
+Start the application and register its routes in `src/main.ts`:
+
+```ts
+import { ApiKitApplication } from '@buildplease/apikit';
+
+await ApiKitApplication.run({
+  plugins: ({ server }) => {
+    server.get('/hello', async () => ({ message: 'Hello' }));
+  },
+});
+```
+
+Prepare the application and run it in the selected environment:
+
+```bash
+apikit build
+apikit run --env production -- node dist/main.js
+```
+
+```text
+environment.config.ts
+        │
+   apikit build            prepares .apikit/ from the configuration
+        │
+   apikit run --env        loads the selected environment and starts the command
+        │
+ ApiKitApplication.run     registers the assemblies and plugins, then starts Fastify
+```
+
+> [!NOTE]
+> `server` in `plugins` is the Fastify instance. Dependency injection assemblies go to `assemblies`. See [ApiKit](./packages/apikit).
+
+### 2.2 WebKit
+
+Define the public configuration in `environment.config.ts`:
+
+```ts
+import { defineSource, defineWebKitConfiguration } from '@buildplease/webkit/node';
+
+const from = defineSource({});
+
+export default defineWebKitConfiguration({
+  public: {
+    apiUrl: from.env('APP_API_URL'),
+    locale: from.env('APP_LOCALE').default('en'),
+  },
+});
+```
+
+Generate the configuration module before the application's framework build:
+
+```bash
+webkit build --env-file .env.production
+```
+
+Register the generated module in `package.json`:
+
+```json
+{
+  "imports": {
+    "#webkit/public": "./.webkit/public.mjs"
+  }
+}
+```
+
+Start the runtime the same way in the browser and on the server:
+
+```ts
+import { WebKitApplication } from '@buildplease/webkit';
+import configuration from '#webkit/public';
+
+const runtime = await WebKitApplication.run();
+const apiUrl = configuration.apiUrl;
+```
+
+```text
+environment.config.ts
+        │
+   webkit build            resolves the public values into .webkit/public.mjs
+        │
+ WebKitApplication.run     registers the assemblies and returns the runtime scope
+```
+
+> [!NOTE]
+> Public values are resolved at build time and ship to the browser. A missing value without a default fails the build. See [WebKit](./packages/webkit).
+
+> [!TIP]
+> Nuxt applications add [NuxtKit](./packages/nuxtkit) on top of WebKit.
+
+<br>
+
+## 3. 💻 Development
 
 [![Node.js](https://img.shields.io/badge/Node.js-5FA04E?logo=nodedotjs&logoColor=white)](https://nodejs.org/)
 [![pnpm](https://img.shields.io/badge/pnpm-F69220?logo=pnpm&logoColor=white)](https://pnpm.io/)
@@ -48,6 +165,6 @@ See [Contributing](./CONTRIBUTING.md) for engineering rules and the contribution
 
 <br>
 
-## 3. 📄 License
+## 4. 📄 License
 
 [MIT](./LICENSE)
