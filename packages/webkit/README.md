@@ -1,12 +1,22 @@
-# @buildplease/webkit
+<div align="center">
+  <h1>@buildplease/webkit</h1>
+  <p>WebKit is the BuildPlease runtime and infrastructure kit for web applications.</p>
+  <hr>
+</div>
 
-WebKit is the BuildPlease runtime and infrastructure kit for web applications.
+<br>
 
 ## Installation
+
+[![Node.js](https://img.shields.io/badge/Node.js-%3E%3D20.12.0-5FA04E?logo=nodedotjs&logoColor=white)](https://nodejs.org/)
+
+WebKit requires Node.js `>=20.12.0` when installed in a Node.js environment.
 
 ```bash
 pnpm add @buildplease/core @buildplease/webkit
 ```
+
+<br>
 
 ## Configuration
 
@@ -47,6 +57,8 @@ Register the import in the application's `package.json`:
 }
 ```
 
+<br>
+
 ## Runtime
 
 The same startup runs in the browser and on the server:
@@ -60,11 +72,15 @@ const runtime = await WebKitApplication.run({
 });
 ```
 
+<br>
+
 ## Features
 
 - dependency injection and application assemblies
 - asynchronous operations and remote resources
 - HTTP requests, interception, and error handling
+
+<br>
 
 ## License
 
