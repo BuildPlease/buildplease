@@ -1,8 +1,8 @@
 <div align="center">
   <h1>BuildPlease</h1>
   <p><strong>A TypeScript application framework for Node.js and the browser, with its development tooling</strong></p>
-  <p>Backend and frontend artifacts are fundamentally different by nature.<br>
-  BuildPlease does not try to hide that difference — it gives both the same foundation, and lets them diverge only where they truly must.</p>
+  <p><em>“Backend and frontend artifacts are fundamentally different by nature.<br>
+  BuildPlease does not try to hide that difference — it gives both the same foundation, and lets them diverge only where they truly must.”</em></p>
   <hr>
 </div>
 
@@ -33,13 +33,13 @@
 [![Node.js](https://img.shields.io/badge/Node.js-5FA04E?logo=nodedotjs&logoColor=white)](https://nodejs.org/)
 [![pnpm](https://img.shields.io/badge/pnpm-F69220?logo=pnpm&logoColor=white)](https://pnpm.io/)
 
-Use the Node.js version specified by [Verify](./.github/workflows/verify.yml) and the pnpm version pinned in [`package.json`](./package.json).
+**Prerequisites:** [Node.js](https://nodejs.org) and [pnpm](https://pnpm.io)
 
 ```bash
 pnpm install --frozen-lockfile
 pnpm build
 pnpm lint
-pnpm format:check
+pnpm format
 pnpm typecheck
 pnpm test
 ```
