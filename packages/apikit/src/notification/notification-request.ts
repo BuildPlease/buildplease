@@ -1,6 +1,9 @@
-import type { TelegramNotificationRequest } from '@/notification/channels/telegram';
+import type { NotificationMessage } from './notification-message';
 
-export type NotificationChannelRequest = TelegramNotificationRequest;
+export interface NotificationChannelRequest {
+  readonly type: string;
+  readonly payload: NotificationMessage;
+}
 
 export interface NotificationRequest {
   readonly channels: readonly [NotificationChannelRequest, ...NotificationChannelRequest[]];

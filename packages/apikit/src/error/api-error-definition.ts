@@ -50,3 +50,53 @@ export function isApiErrorDefinition(
     typeof value.statusCode === 'number'
   );
 }
+
+/**
+ * @description Defines a validated, nested API error metadata tree.
+ *
+ * @template T Recursive tree where every leaf is an `ApiErrorDefinition`.
+ * @param errors Nested API error metadata tree.
+ * @returns The same tree, typed for later reuse.
+ * @throws Error when a message key or a code repeats.
+ *
+ * @example
+ * ```ts
+ * export const OrderErrors = defineErrors({
+ *   LOCKED: {
+ *     message: L10n.Errors.Order.Locked,
+ *     code: 'ORDER_LOCKED',
+ *     statusCode: 423,
+ *   },
+ * });
+ * ```
+ */
+export function defineErrors<T extends ApiErrorTree>(errors: T): T {
+  assertApiErrorTree(errors);
+  return errors;
+}
+
+// MARK: - Private
+
+function assertApiErrorTree(tree: ApiErrorTree): void {
+  const messages = new Set<string>();
+  const codes = new Set<string>();
+
+  visitApiErrorTree(tree, (error) => {
+    if (messages.has(error.message)) throw new Error(`Duplicate API error message key: ${error.message}`);
+    if (codes.has(error.code)) throw new Error(`Duplicate API error code: ${error.code}`);
+
+    messages.add(error.message);
+    codes.add(error.code);
+  });
+}
+
+function visitApiErrorTree(tree: ApiErrorTree, visitor: (error: ApiErrorDefinition) => void): void {
+  for (const value of Object.values(tree)) {
+    if (isApiErrorDefinition(value)) {
+      visitor(value);
+      continue;
+    }
+
+    visitApiErrorTree(value, visitor);
+  }
+}

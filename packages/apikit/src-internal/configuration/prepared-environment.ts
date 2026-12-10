@@ -1,29 +1,11 @@
-import fs from 'node:fs';
-import path from 'node:path';
-
-import type { Environment } from '@buildplease/core';
+import { type Environment, isRecord } from '@buildplease/core';
 import { validateEnvironmentName } from '@buildplease/core/node';
-import { createJiti } from 'jiti';
 
-import { APIKIT_ENVIRONMENT_MODULE, APIKIT_OUTPUT_DIRECTORY } from './apikit-output';
+import { APIKIT_ENVIRONMENT_MODULE } from './apikit-output';
+import { loadPreparedModule } from './prepared-module';
 
 export async function loadPreparedEnvironments(rootDir: string): Promise<Readonly<Record<string, Environment>>> {
-  const filePath = path.resolve(rootDir, APIKIT_OUTPUT_DIRECTORY, `${APIKIT_ENVIRONMENT_MODULE}.ts`);
-
-  if (!fs.existsSync(filePath)) {
-    throw new Error(`Prepared environment "${filePath}" does not exist.`);
-  }
-
-  const jiti = createJiti(rootDir, {
-    interopDefault: false,
-  });
-  let module: unknown;
-
-  try {
-    module = await jiti.import(filePath, { try: true });
-  } catch {
-    throw new Error('Prepared environment is invalid.');
-  }
+  const module = await loadPreparedModule(rootDir, APIKIT_ENVIRONMENT_MODULE, 'Prepared environment');
 
   return readPreparedEnvironments(module);
 }
@@ -73,8 +55,4 @@ function readPreparedEnvironments(input: unknown): Readonly<Record<string, Envir
   }
 
   return result;
-}
-
-function isRecord(input: unknown): input is Record<string, unknown> {
-  return typeof input === 'object' && input !== null && !Array.isArray(input);
 }

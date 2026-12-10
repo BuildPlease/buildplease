@@ -1,9 +1,8 @@
 import path from 'node:path';
 
 import { type EnvironmentRegistry, createFile } from '@buildplease/core/node';
+import { APIKIT_ENVIRONMENT_MODULE } from '@src-internal/configuration/apikit-output';
 import CodeBlockWriter from 'code-block-writer';
-
-import { APIKIT_ENVIRONMENT_MODULE } from '../../configuration/apikit-output';
 
 export function generateEnvironment(environments: EnvironmentRegistry, outputPath: string): void {
   const entries = Object.entries(environments);

@@ -1,43 +1,36 @@
 {
   "errors": {
     "common": {
-      "not_found": "The requested resource was not found",
-      "unable_to_process_request": "We’re unable to process your request.",
-      "unknown_error": "An unknown error occurred. Please try again later.",
-      "already_exists": "The resource already exists"
+      "not_found": "The requested resource was not found.",
+      "already_exists": "The resource already exists."
     },
     "server": {
-      "internal": "An internal server error occurred",
-      "unavailable": "The service is temporarily unavailable. Try again later",
-      "dependency_failed": "An external service or dependency failed",
-      "timeout": "The server did not respond in time"
+      "internal": "An internal server error occurred.",
+      "unavailable": "The service is temporarily unavailable. Try again later.",
+      "dependency_failed": "An external service or dependency failed.",
+      "timeout": "The server did not respond in time."
     },
     "limit": {
-      "too_many_requests": "Too many requests. Try again later"
+      "too_many_requests": "Too many requests. Try again later."
     },
-    "auth": {
-      "unauthorized": "You are not authorized to perform this action",
-      "forbidden": "You do not have access to this resource"
+    "authorization": {
+      "unauthorized": "You are not authorized to perform this action.",
+      "forbidden": "You do not have access to this resource."
     },
     "validation": {
-      "bad_request": "The request is malformed or invalid",
-      "invalid_json_syntax": "Invalid JSON syntax",
-      "invalid_properties": "Some of the provided values are invalid",
-      "invalid_format": "Invalid format",
-      "invalid_date_format": "The date format is incorrect",
-      "invalid_password": "The password you entered is incorrect",
-      "invalid_password_new_same_as_old": "The new password must be different from the current one",
-      "invalid_phone_number_format": "Invalid phone number format",
-      "invalid_phone_new_same_as_old": "TThe new phone number must be different from the old one",
-      "invalid_email_format": "Invalid email format",
-      "invalid_email_new_same_as_old": "The new email must be different from the current one"
+      "bad_request": "The request is malformed or invalid.",
+      "invalid_json_syntax": "Invalid JSON syntax.",
+      "invalid_properties": "Some of the provided values are invalid."
     },
     "format": {
-      "unsupported": "Unsupported format",
+      "unsupported": "Unsupported format.",
       "max_size_exceeded": "Payload is too large."
     },
-    "image": {
-      "max_size_exceeded": "Image is too large. Maximum allowed size is {{specs.maxSize}} {{specs.unit}}."
+    "email": {
+      "invalid_format": "Invalid email format."
+    },
+    "phone_number": {
+      "invalid_format": "Invalid phone number format."
     }
   }
 }

@@ -2,10 +2,9 @@ import path from 'node:path';
 
 import type { Build } from '@buildplease/core';
 import { type PackageJSONModel, createFile } from '@buildplease/core/node';
+import { APIKIT_BUILD_MODULE } from '@src-internal/configuration/apikit-output';
 import CodeBlockWriter from 'code-block-writer';
 import { v7 as uuidV7 } from 'uuid';
-
-import { APIKIT_BUILD_MODULE } from '../../configuration/apikit-output';
 
 export function generateBuild(build: Build, outputPath: string): void {
   const writer = new CodeBlockWriter({

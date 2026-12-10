@@ -2,16 +2,10 @@ import { type SerializeOptions, fastifyCookie } from '@fastify/cookie';
 
 export type CookieOptions = SerializeOptions;
 
-export interface CookieMutation {
-  name?: string;
-  value?: string;
-  options?: CookieOptions;
-}
-
 export class Cookie {
-  private _name: string;
-  private _value: string;
-  private _options: CookieOptions;
+  private readonly _name: string;
+  private readonly _value: string;
+  private readonly _options: CookieOptions;
 
   public constructor(name: string, value: string, options: CookieOptions = {}) {
     this._name = name;
@@ -29,25 +23,6 @@ export class Cookie {
 
   public get options(): Readonly<CookieOptions> {
     return { ...this._options };
-  }
-
-  public mutate(mutation: CookieMutation): this {
-    if (mutation.name !== undefined) {
-      this._name = mutation.name;
-    }
-
-    if (mutation.value !== undefined) {
-      this._value = mutation.value;
-    }
-
-    if (mutation.options !== undefined) {
-      this._options = {
-        ...this._options,
-        ...mutation.options,
-      };
-    }
-
-    return this;
   }
 
   public serialize(): string {

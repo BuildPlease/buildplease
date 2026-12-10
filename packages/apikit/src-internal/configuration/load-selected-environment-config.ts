@@ -1,83 +1,72 @@
-import fs from 'node:fs';
-import { dirname } from 'node:path';
-
 import type { Environment } from '@buildplease/core';
 import {
-  type ConfigDefinition,
+  type ConfigurationDefinition,
   type EnvironmentFromRegistry,
   type EnvironmentRegistry,
   resolveEnvironment,
-  resolvePath,
 } from '@buildplease/core/node';
-import dotenvx from '@dotenvx/dotenvx';
 
+import {
+  type PreparedEnvironmentFiles,
+  loadEnvironmentFile,
+  loadPreparedEnvironmentFiles,
+  makeEnvironmentFilePath,
+} from './environment-file';
 import { type LoadedConfig, type LoadEnvironmentConfigOptions, loadEnvironmentConfig } from './load-environment-config';
+import { resolveRootDir } from './load-module';
 import { loadPreparedEnvironments } from './prepared-environment';
 import { readSelectedEnvironmentName } from './selection';
 
 export interface LoadedEnvironmentConfig<
-  Config extends ConfigDefinition = ConfigDefinition,
+  Config extends ConfigurationDefinition = ConfigurationDefinition,
 > extends LoadedConfig<Config> {
   readonly environment: EnvironmentFromRegistry<Config['environments']>;
 }
 
-export async function loadSelectedEnvironmentConfig<Config extends ConfigDefinition = ConfigDefinition>(
+interface PreparedEnvironmentSetup {
+  readonly environments: Readonly<Record<string, Environment>>;
+  readonly files: PreparedEnvironmentFiles;
+}
+
+export async function loadSelectedEnvironmentConfig<Config extends ConfigurationDefinition = ConfigurationDefinition>(
   options: LoadEnvironmentConfigOptions = {},
 ): Promise<LoadedEnvironmentConfig<Config>> {
   const environmentName = readSelectedEnvironmentName();
-  const loaded = await loadEnvironmentConfig<Config>(options);
-  const preparedEnvironments = await loadPreparedEnvironments(loaded.rootDir);
+  const rootDir = resolveRootDir(options.dir);
+  const prepared: PreparedEnvironmentSetup = {
+    environments: await loadPreparedEnvironments(rootDir),
+    files: await loadPreparedEnvironmentFiles(rootDir),
+  };
 
-  validatePreparedEnvironments(loaded.config.environments, preparedEnvironments);
-
-  const preparedEnvironment = preparedEnvironments[environmentName];
+  const preparedEnvironment = prepared.environments[environmentName];
   if (!preparedEnvironment) throw new Error(`Environment "${environmentName}" is not configured.`);
 
-  try {
-    const environmentSource = loaded.config.environments[environmentName];
-    if (!environmentSource) throw new Error(`Environment "${environmentName}" is not configured.`);
+  loadEnvironmentFile(rootDir, prepared.files[environmentName]);
 
-    if (environmentSource.file) {
-      const fileDir = resolvePath(dirname(loaded.configFilePath), environmentSource.fileDir?.trim() || '.');
-      const environmentFilePath = resolvePath(fileDir, environmentSource.file.trim());
+  const loaded = await loadEnvironmentConfig<Config>({ dir: rootDir });
+  validatePreparedEnvironments(loaded.config.environments, prepared);
 
-      if (fs.existsSync(environmentFilePath)) {
-        dotenvx.config({
-          path: environmentFilePath,
-          overload: false,
-          quiet: true,
-        });
-      }
-    }
-
-    return {
-      ...loaded,
-      environment: preparedEnvironment as EnvironmentFromRegistry<Config['environments']>,
-    };
-  } catch (error) {
-    throw new Error(`Failed to load environment.config.ts: ${error instanceof Error ? error.message : String(error)}`, {
-      cause: error,
-    });
-  }
+  return {
+    ...loaded,
+    environment: preparedEnvironment as EnvironmentFromRegistry<Config['environments']>,
+  };
 }
 
-function validatePreparedEnvironments(
-  source: EnvironmentRegistry,
-  prepared: Readonly<Record<string, Environment>>,
-): void {
+function validatePreparedEnvironments(source: EnvironmentRegistry, prepared: PreparedEnvironmentSetup): void {
   const sourceEntries = Object.entries(source);
-  const preparedNames = Object.keys(prepared);
+  const preparedNames = Object.keys(prepared.environments);
 
   if (sourceEntries.length !== preparedNames.length) throw makeStaleEnvironmentError();
 
-  for (const [name] of sourceEntries) {
+  for (const [name, definition] of sourceEntries) {
     const sourceEnvironment = resolveEnvironment(source, name);
-    const preparedEnvironment = prepared[name];
+    const preparedEnvironment = prepared.environments[name];
 
     if (
       !preparedEnvironment ||
       preparedEnvironment.name !== sourceEnvironment.name ||
-      preparedEnvironment.alias !== sourceEnvironment.alias
+      preparedEnvironment.alias !== sourceEnvironment.alias ||
+      prepared.files[name] !== makeEnvironmentFilePath(definition)
     ) {
       throw makeStaleEnvironmentError();
     }

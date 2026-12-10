@@ -3,7 +3,7 @@ import { CoreApplication } from '@buildplease/core/node';
 import { initializeApiKitConfiguration } from '@src-internal/configuration/initialize-configuration';
 import type { FastifyInstance } from 'fastify';
 
-import { ApiKitAssembly } from '@/di/assembly';
+import { ApiKitAssembly } from '@/di/apikit-assembly';
 import type { I18nController } from '@/i18n';
 import type { ServerController, ServerPluginOptions } from '@/server';
 import { Symbols } from '@/symbols';
@@ -40,36 +40,42 @@ export class ApiKitApplication {
       await initializeApiKitConfiguration();
 
       const scope = new ScopeController();
-      const consumerAssemblies = options.assemblies?.() ?? [];
+      const closeTemporaryFiles = async (): Promise<void> => {
+        if (scope.container.isBound(Symbols.DI.Repository.TemporaryFile)) {
+          await scope.container.unbindAsync(Symbols.DI.Repository.TemporaryFile);
+        }
+      };
 
-      await scope.registerAssemblies([new CoreAssembly(), new ApiKitAssembly(), ...consumerAssemblies]);
+      try {
+        const consumerAssemblies = options.assemblies?.() ?? [];
+        await scope.registerAssemblies([new CoreAssembly(), new ApiKitAssembly(), ...consumerAssemblies]);
 
-      const i18n = scope.getInstance<I18nController>(Symbols.DI.I18n.Controller);
-      const server = scope.getInstance<ServerController>(Symbols.DI.Server.Controller);
-      const context: ApiKitApplicationContext = { scope: scope };
+        const i18n = scope.getInstance<I18nController>(Symbols.DI.I18n.Controller);
+        const server = scope.getInstance<ServerController>(Symbols.DI.Server.Controller);
+        const context: ApiKitApplicationContext = { scope: scope };
 
-      await i18n.prepare();
+        await i18n.configure();
+        await server.start({
+          plugins: async (instance, pluginOptions) =>
+            options.plugins?.({ ...context, server: instance, options: pluginOptions }),
+          prepare: async () => options.prepare?.(context),
+          close: async () => {
+            try {
+              await options.close?.(context);
+            } finally {
+              await closeTemporaryFiles();
+            }
+          },
+        });
+      } catch (error) {
+        try {
+          await closeTemporaryFiles();
+        } catch (cleanupError) {
+          throw new AggregateError([error, cleanupError], 'ApiKit startup and temporary file cleanup failed.');
+        }
 
-      const plugins = options.plugins;
-      await server.preparePlugins(
-        plugins
-          ? async (instance, pluginOptions) =>
-              plugins({
-                scope: scope,
-                server: instance,
-                options: pluginOptions,
-              })
-          : undefined,
-      );
-
-      const close = options.close;
-      if (close) {
-        server.instance.addHook('onClose', async () => close(context));
+        throw error;
       }
-
-      await server.prepare();
-      await options.prepare?.(context);
-      await server.start();
     });
   }
 }

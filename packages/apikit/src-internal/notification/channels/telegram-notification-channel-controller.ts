@@ -1,10 +1,15 @@
-import type { NotificationChannelController } from '@src-internal/notification/notification-channel-controller';
 import { NOTIFICATION_LOG_PREFIX } from '@src-internal/notification/notification-log';
 
-import type { TelegramNotificationConfig } from '@/configuration';
-import { type NotificationChannelRequest, type NotificationMessage, NotificationChannel } from '@/notification';
+import {
+  type NotificationChannelController,
+  type NotificationChannelRequest,
+  type NotificationMessage,
+  type TelegramNotificationConfig,
+  NotificationChannel,
+} from '@/notification';
 
 const LOG_PREFIX = `${NOTIFICATION_LOG_PREFIX}:Telegram`;
+const REQUEST_TIMEOUT_MS = 10_000;
 
 export class TelegramNotificationChannelController implements NotificationChannelController {
   public readonly channel = NotificationChannel.Telegram;
@@ -28,6 +33,7 @@ export class TelegramNotificationChannelController implements NotificationChanne
           chat_id: this.configuration.chatId,
           text: makeTelegramMessage(request.payload),
         }),
+        signal: AbortSignal.timeout(REQUEST_TIMEOUT_MS),
       });
     } catch {
       throw new Error(`${LOG_PREFIX} Request failed.`);

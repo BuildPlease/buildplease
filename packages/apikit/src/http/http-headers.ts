@@ -1,4 +1,4 @@
-import type { IncomingHttpHeaders } from 'http';
+import type { IncomingHttpHeaders } from 'node:http';
 
 export const HttpHeaders = {
   accept: 'accept',
@@ -12,9 +12,3 @@ export const HttpHeaders = {
 } as const;
 
 export interface HttpHeaders extends IncomingHttpHeaders {}
-
-export type HttpHeaderValues = {
-  [K in keyof HttpHeaders as string extends K ? never : number extends K ? never : K]: HttpHeaders[K];
-};
-
-export type HttpHeaderKey = Extract<keyof HttpHeaderValues, string>;

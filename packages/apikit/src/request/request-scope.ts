@@ -6,30 +6,26 @@ export interface RequestScopeData {
   metadata: RequestMetadata;
 }
 
-export interface IRequestScope {
-  readonly metadata: RequestMetadata;
-  readonly locale: string;
-  readonly requestId: string;
-
-  run<T>(data: RequestScopeData, callback: () => T): T;
-}
-
 const storage = new AsyncLocalStorage<RequestScopeData>();
 
-export const RequestScope: IRequestScope = {
+export const RequestScope = {
   run<T>(data: RequestScopeData, callback: () => T): T {
     return storage.run(data, callback);
   },
 
-  get metadata(): RequestMetadata {
-    const store = storage.getStore();
+  findMetadata(): RequestMetadata | undefined {
+    return storage.getStore()?.metadata;
+  },
 
-    if (!store?.metadata) {
+  get metadata(): RequestMetadata {
+    const metadata = this.findMetadata();
+
+    if (!metadata) {
       const message = 'Attempted to access `metadata` outside of request lifecycle.';
       throw new Error(`[RequestScope] ${message}`);
     }
 
-    return store.metadata;
+    return metadata;
   },
 
   get requestId(): string {

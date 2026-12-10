@@ -3,11 +3,12 @@ import merge from 'lodash.merge';
 import { type I18nOptions, I18nFactory } from '@/i18n';
 
 import { type ApiErrorDetails, ApiError } from './api-error';
-import { ApiErrorCodes, defineErrors } from './api-error-codes';
+import { ApiErrorCodes } from './api-error-codes';
 import {
   type ApiErrorDefinition,
   type ApiErrorPath,
   type ApiErrorTree,
+  defineErrors,
   isApiErrorDefinition,
 } from './api-error-definition';
 
@@ -71,16 +72,16 @@ export interface ApiErrorFactory<TCodes extends ApiErrorTree> {
  *
  * @example
  * ```ts
- * export const AccountErrors = defineErrors({
- *   BLOCKED: {
- *     message: L10n.Errors.Account.Blocked,
- *     code: 'account_blocked',
- *     statusCode: 403,
+ * export const OrderErrors = defineErrors({
+ *   LOCKED: {
+ *     message: L10n.Errors.Order.Locked,
+ *     code: 'ORDER_LOCKED',
+ *     statusCode: 409,
  *   },
  * });
  *
- * export const ErrorFactory = ApiErrorFactory.extend({ Account: AccountErrors });
- * throw ErrorFactory.make('Account.BLOCKED');
+ * export const ErrorFactory = ApiErrorFactory.extend({ Order: OrderErrors });
+ * throw ErrorFactory.make('Order.LOCKED');
  * ```
  */
 export const ApiErrorFactory = makeApiErrorFactory(ApiErrorCodes);
@@ -109,7 +110,7 @@ function makeApiErrorFactory<TCodes extends ApiErrorTree>(codes: TCodes): ApiErr
 
 function makeApiError(error: ApiErrorDefinition, options: ApiErrorFactoryOptions): ApiError {
   const { overrideMessage, details, i18n } = options;
-  const message = I18nFactory.translateKey(error.message, { overrideMessage: overrideMessage, i18n: i18n });
+  const message = I18nFactory.make(error.message, { overrideMessage: overrideMessage, i18n: i18n });
 
   return new ApiError({
     code: error.code,

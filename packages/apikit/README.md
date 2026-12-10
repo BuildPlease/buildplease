@@ -24,9 +24,6 @@ const from = defineSource(environments);
 
 export default defineApiKitConfig(environments, {
   server: {
-    identifier: from.compute(({ build, environment }) => {
-      return `${build.name.original}:${environment.name}`;
-    }),
     host: from.env('SERVER_HOST').default('127.0.0.1'),
     port: from.env('SERVER_PORT').default('30000'),
   },

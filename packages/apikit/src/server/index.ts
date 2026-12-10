@@ -1,6 +1,6 @@
-export * from './plugins';
-
 export * from './endpoint';
-export * from './server-controller';
-export * from './request-controller';
 export * from './response-controller';
+export * from './server-configuration';
+export * from './server-controller';
+export { FastifyPlugins } from '@src-internal/server/plugins';
+export { default as fp } from 'fastify-plugin';
