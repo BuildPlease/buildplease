@@ -18,9 +18,9 @@ Follow KISS, SOLID, DRY, and YAGNI. Keep rules practical, they exist to make beh
 
 ### Structure
 
-- `rules/architecture/` — structure, dependencies, configuration, bundling, imports, naming, identity, localization, resources, and infrastructure.
-- `rules/testing/` — testing strategy and ownership.
-- `rules/security/` — security and cryptography contracts.
+- `rules/architecture/` - structure, dependencies, configuration, bundling, imports, naming, identity, localization, resources, and infrastructure.
+- `rules/testing/` - testing strategy and ownership.
+- `rules/security/` - security and cryptography contracts.
 
 Rules describe the preferred shape directly. `GOOD` and `BAD` examples are used only when they make a boundary clearer.
 

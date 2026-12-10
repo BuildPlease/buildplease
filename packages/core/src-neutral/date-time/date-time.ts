@@ -327,7 +327,7 @@ export class DateTime implements JSONSerializable {
 
   // MARK: - Getters
 
-  /** UTC day of month in the range 1–31. */
+  /** UTC day of month in the range 1-31. */
   public get dayOfMonth(): number {
     return getDate(this.date);
   }
@@ -335,7 +335,7 @@ export class DateTime implements JSONSerializable {
   public get dayOfWeek(): Weekday {
     return resolveWeekday(getISODay(this.date));
   }
-  /** UTC month in the range 1–12. */
+  /** UTC month in the range 1-12. */
   public get month(): number {
     return getMonth(this.date) + MONTH_INDEX_OFFSET;
   }
@@ -343,15 +343,15 @@ export class DateTime implements JSONSerializable {
   public get year(): number {
     return getYear(this.date);
   }
-  /** UTC hour in the range 0–23. */
+  /** UTC hour in the range 0-23. */
   public get hours(): number {
     return getHours(this.date);
   }
-  /** UTC minutes in the range 0–59. */
+  /** UTC minutes in the range 0-59. */
   public get minutes(): number {
     return getMinutes(this.date);
   }
-  /** UTC seconds in the range 0–59. */
+  /** UTC seconds in the range 0-59. */
   public get seconds(): number {
     return getSeconds(this.date);
   }
@@ -368,7 +368,7 @@ export class DateTime implements JSONSerializable {
     return new DateTime(setISODay(this.date, weekday));
   }
 
-  /** Returns a new value with the UTC month set to `month` (1–12). */
+  /** Returns a new value with the UTC month set to `month` (1-12). */
   public settingMonth(month: number): DateTime {
     return new DateTime(setMonth(this.date, month - MONTH_INDEX_OFFSET));
   }
@@ -378,17 +378,17 @@ export class DateTime implements JSONSerializable {
     return new DateTime(setYear(this.date, year));
   }
 
-  /** Returns a new value with the UTC hour set to `hours` (0–23). */
+  /** Returns a new value with the UTC hour set to `hours` (0-23). */
   public settingHours(hours: number): DateTime {
     return new DateTime(setHours(this.date, hours));
   }
 
-  /** Returns a new value with the UTC minutes set to `minutes` (0–59). */
+  /** Returns a new value with the UTC minutes set to `minutes` (0-59). */
   public settingMinutes(minutes: number): DateTime {
     return new DateTime(setMinutes(this.date, minutes));
   }
 
-  /** Returns a new value with the UTC seconds set to `seconds` (0–59). */
+  /** Returns a new value with the UTC seconds set to `seconds` (0-59). */
   public settingSeconds(seconds: number): DateTime {
     return new DateTime(setSeconds(this.date, seconds));
   }

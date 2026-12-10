@@ -11,7 +11,7 @@ const staticFilesPlugin: FastifyPluginAsync<ServerPluginOptions> = async (fastif
   const config = options.configurationController.staticFiles;
 
   if (!config.enabled) {
-    fastify.log.info(`${LOG_PREFIX} Disabled — skipping`);
+    fastify.log.info(`${LOG_PREFIX} Disabled - skipping`);
     return;
   }
 

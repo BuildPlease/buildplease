@@ -35,7 +35,7 @@ export class EmailDeliveryControllerImpl implements EmailDeliveryController {
 
   public async send(message: EmailMessage): Promise<void> {
     if (!this.smtpConfig) {
-      this.logger.debug(`${LOG_PREFIX} Sending skipped — disabled`);
+      this.logger.debug(`${LOG_PREFIX} Sending skipped - disabled`);
       return;
     }
 

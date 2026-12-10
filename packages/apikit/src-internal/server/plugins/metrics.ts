@@ -11,7 +11,7 @@ const metricsPlugin: FastifyPluginAsync<ServerPluginOptions> = async (fastify, o
   const config = options.configurationController.metrics;
 
   if (!config.enabled) {
-    fastify.log.info(`${LOG_PREFIX} Disabled — skipping`);
+    fastify.log.info(`${LOG_PREFIX} Disabled - skipping`);
     return;
   }
 

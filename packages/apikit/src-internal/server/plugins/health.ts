@@ -11,7 +11,7 @@ const healthPlugin: FastifyPluginAsync<ServerPluginOptions> = async (fastify, op
   const config = options.configurationController.health;
 
   if (!config.enabled) {
-    fastify.log.info(`${LOG_PREFIX} Disabled — skipping`);
+    fastify.log.info(`${LOG_PREFIX} Disabled - skipping`);
     return;
   }
 
