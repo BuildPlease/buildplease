@@ -2,9 +2,12 @@ import { CanceledError } from '@buildplease/core';
 import { HttpError } from '@buildplease/webkit';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
-import { useErrorHandler } from '@/src/runtime/composables/use-error-handler';
+import { useErrorHandler } from '@/src/runtime/error/use-error-handler';
 import { resetNuxtKit, setNuxtKit } from '#test/mocks/internal-runtime';
 import { resetNuxtApp, setNuxtApp } from '#test/mocks/nuxt-app';
+
+const GENERIC_ERROR_KEY = 'nuxtkit.error.generic';
+const GENERIC_ERROR_MESSAGE = 'Something went wrong.';
 
 describe('useErrorHandler', () => {
   beforeEach(() => {
@@ -13,8 +16,8 @@ describe('useErrorHandler', () => {
 
     setNuxtApp({
       $i18n: {
-        te: () => false,
-        t: (key) => key,
+        te: () => true,
+        t: (key) => (key === GENERIC_ERROR_KEY ? GENERIC_ERROR_MESSAGE : key),
       },
     });
 
@@ -22,16 +25,11 @@ describe('useErrorHandler', () => {
       logger: {
         error: vi.fn(),
       },
-      debug: false,
       config: {
         errors: {
-          genericErrorKey: 'nuxtkit.error.generic',
-          genericMessageFallback: 'Something went wrong',
+          genericErrorKey: GENERIC_ERROR_KEY,
         },
       },
-      isSSR: false,
-      isClient: true,
-      makeSymbol: (key) => Symbol.for(`test.nuxtkit.${key}`),
     });
   });
 
@@ -45,16 +43,16 @@ describe('useErrorHandler', () => {
     expect(useErrorHandler(error)).toBe('Account is blocked.');
   });
 
-  it('uses the configured fallback for an HTTP error without a message', () => {
-    expect(useErrorHandler(new HttpError({ statusCode: 502 }))).toBe('Something went wrong');
+  it('uses the generic error text for an HTTP error without a message', () => {
+    expect(useErrorHandler(new HttpError({ statusCode: 502 }))).toBe(GENERIC_ERROR_MESSAGE);
   });
 
-  it('uses the configured fallback for an HTTP error with a blank message', () => {
-    expect(useErrorHandler(new HttpError({ statusCode: 500, message: '   ' }))).toBe('Something went wrong');
+  it('uses the generic error text for an HTTP error with a blank message', () => {
+    expect(useErrorHandler(new HttpError({ statusCode: 500, message: '   ' }))).toBe(GENERIC_ERROR_MESSAGE);
   });
 
-  it('uses the configured fallback for non-HTTP errors', () => {
-    expect(useErrorHandler(new Error('Technical error'))).toBe('Something went wrong');
+  it('uses the generic error text for non-HTTP errors', () => {
+    expect(useErrorHandler(new Error('Technical error'))).toBe(GENERIC_ERROR_MESSAGE);
   });
 
   it('suppresses canceled errors', () => {

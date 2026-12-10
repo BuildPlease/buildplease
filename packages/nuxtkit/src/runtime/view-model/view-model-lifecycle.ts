@@ -4,7 +4,7 @@ import type { RouteLocationNormalizedLoaded } from 'vue-router';
 /**
  * Lifecycle contract for ViewModels.
  */
-export interface Lifecycle {
+export interface ViewModelLifecycle {
   /* ---------------------------------------------------
    * Component Lifecycle
    * --------------------------------------------------- */

@@ -3,7 +3,6 @@ import { HttpError } from '@buildplease/webkit';
 
 import { useNuxtApp } from '#app';
 import { useNuxtKit } from '#internal-runtime';
-import { resolveI18nMessage } from '#nuxtkit/i18n';
 
 export interface ErrorHandlerOptions {
   /**
@@ -32,7 +31,7 @@ export interface ErrorHandlerOptions {
  * 1. If the error is a `CanceledError`, return null.
  * 2. If `options.handle` is provided, return its result.
  * 3. If the error is a `HttpError` with a message, return its message.
- * 4. Otherwise, resolve the configured generic L10n key and literal fallback.
+ * 4. Otherwise, resolve the configured generic L10n key.
  *
  * @param error - The error object to handle.
  * @param options - Optional configuration for custom handling and logging.
@@ -55,7 +54,7 @@ export function useErrorHandler(error: unknown, options: ErrorHandlerOptions = D
   const kit = useNuxtKit();
 
   if (options.log) {
-    kit.logger.error(error, { force: true });
+    kit.logger.error(error);
   }
 
   // Step 1: custom override
@@ -69,10 +68,7 @@ export function useErrorHandler(error: unknown, options: ErrorHandlerOptions = D
   }
 
   // Step 3: Fallback
-  const app = useNuxtApp();
-  const errors = kit.config.errors;
-
-  return resolveI18nMessage(app.$i18n, errors.genericErrorKey, errors.genericMessageFallback);
+  return useNuxtApp().$i18n.t(kit.config.errors.genericErrorKey);
 }
 
 const DEFAULTS: ErrorHandlerOptions = {

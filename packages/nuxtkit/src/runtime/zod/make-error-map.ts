@@ -1,13 +1,13 @@
 import type { Composer } from 'vue-i18n';
-import type { $ZodErrorMap } from 'zod/v4/core';
+import type { $ZodErrorMap, $ZodIssueInvalidValue, $ZodRawIssue } from 'zod/v4/core';
 
 import { useNuxtKit } from '#internal-runtime';
-import { DEFAULT_ZOD_KEY_PREFIX } from '#internal-shared';
+import { DEFAULT_ZOD_KEY_PREFIX, findLanguage } from '#internal-shared';
 
 type Bound = 'minimum' | 'maximum' | 'above' | 'below' | 'exact';
 type MessageValues = Record<string, string>;
 
-const FALLBACK_MESSAGE = 'Check the value and try again.';
+const SELECTION_MINIMUM_VALUES = 2;
 
 export function makeErrorMap(i18n: Composer): $ZodErrorMap {
   const { config } = useNuxtKit();
@@ -28,18 +28,19 @@ export function makeErrorMap(i18n: Composer): $ZodErrorMap {
     return translated && translated !== path ? translated : undefined;
   }
 
-  function message(key: string, values?: MessageValues): string {
-    return translate(key, values) ?? translate('invalid') ?? FALLBACK_MESSAGE;
+  function message(key: string, values?: MessageValues): string | undefined {
+    return translate(key, values) ?? translate('invalid');
   }
 
   function messageLocale(): string {
-    // Use the language of the resource Vue I18n resolved, including for fallback messages.
-    const language = translate('language') ?? 'en';
     const locale = i18n.locale.value;
-    return locale.toLowerCase().split('-')[0] === language ? locale : language;
+    const messageLanguage = translate('language');
+    if (!messageLanguage || findLanguage(locale) === messageLanguage) return locale;
+
+    return messageLanguage;
   }
 
-  function boundMessage(origin: string, bound: Bound, limit: number | bigint): string {
+  function boundMessage(origin: string, bound: Bound, limit: number | bigint): string | undefined {
     const locale = messageLocale();
 
     switch (origin) {
@@ -120,7 +121,7 @@ export function makeErrorMap(i18n: Composer): $ZodErrorMap {
 
       case 'invalid_value':
         if (issue.schema?._zod.def.type === 'file') return message('file.type');
-        return message(issue.schema?._zod.def.type === 'enum' ? 'selection' : 'invalid');
+        return message(isSelection(issue) ? 'selection' : 'invalid');
 
       case 'not_multiple_of':
         return message('multiple_of', { divisor: formatNumber(messageLocale(), issue.divisor) });
@@ -136,6 +137,12 @@ export function makeErrorMap(i18n: Composer): $ZodErrorMap {
         return message('invalid');
     }
   };
+}
+
+function isSelection(issue: $ZodRawIssue<$ZodIssueInvalidValue>): boolean {
+  const type = issue.schema?._zod.def.type;
+  if (type === 'enum') return true;
+  return type === 'literal' && issue.values.length >= SELECTION_MINIMUM_VALUES;
 }
 
 function formatNumber(locale: string, value: number | bigint): string {

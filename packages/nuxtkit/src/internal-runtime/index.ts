@@ -1,1 +1,1 @@
-export * from './composables/use-nuxt-kit';
+export * from './use-nuxt-kit';

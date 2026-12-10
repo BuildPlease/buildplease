@@ -3,23 +3,16 @@ import type { DeepRequired } from '@buildplease/core';
 export type NuxtKitPublicRuntimeConfig = DeepRequired<NuxtKitOptions>;
 
 export interface NuxtKitOptions {
-  /** Whether to print debug logs at runtime. */
+  /**
+   * Whether to print debug logs at runtime.
+   * @default true under `nuxt dev`, false in a production build
+   */
   debug: boolean;
 
   /** Zod i18n integration (keeps Zod's locale in sync with Nuxt i18n). */
   zodI18n: ZodI18nOptions;
 
-  /** Auto-imported components provided by the module. */
-  components: {
-    /**
-     * Optional prefix for all auto-imported components.
-     * @default ""
-     * @example "NuxtKit"
-     */
-    prefix: string;
-  };
-
-  /** Error message keys and fallbacks. */
+  /** Error message keys. */
   errors: {
     /**
      * L10n key for a generic error.
@@ -27,13 +20,6 @@ export interface NuxtKitOptions {
      * @example "error.generic"
      */
     genericErrorKey?: string;
-
-    /**
-     * Fallback when the generic key is missing.
-     * @default "Something went wrong"
-     * @example "An error occurred"
-     */
-    genericMessageFallback?: string;
   };
 }
 

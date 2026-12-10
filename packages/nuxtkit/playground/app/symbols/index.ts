@@ -29,18 +29,13 @@ export const Symbols = ParentSymbols.extend({
           ViewModel: Symbol.for('Playground.DI.Feature.Dashboard.ViewModel'),
         },
         Login: {
-          Controller: Symbol.for('Playground.DI.Feature.Login.Controller'),
           ViewModel: Symbol.for('Playground.DI.Feature.Login.ViewModel'),
         },
       },
       Networking: {
-        DelayedHttpRequestTestClient: Symbol.for('Playground.DI.Networking.DelayedHttpRequestTestClient'),
         HttpClient: Symbol.for('Playground.DI.Networking.HttpClient'),
-        HttpRequestTestClient: Symbol.for('Playground.DI.Networking.HttpRequestTestClient'),
       },
       Operation: {
-        DelayedHttpRequestTest: Symbol.for('Playground.DI.Operation.DelayedHttpRequestTest'),
-        HttpRequestTest: Symbol.for('Playground.DI.Operation.HttpRequestTest'),
         Unauthorized: Symbol.for('Playground.DI.Operation.Unauthorized'),
       },
     },

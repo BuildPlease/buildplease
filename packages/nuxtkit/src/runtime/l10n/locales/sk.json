@@ -1,7 +1,7 @@
 {
   "nuxtkit": {
     "error": {
-      "generic": "Niečo sa pokazilo"
+      "generic": "Niečo sa pokazilo."
     },
     "zod": {
       "language": "sk",
@@ -18,6 +18,7 @@
         "time": "Zadajte platný čas.",
         "datetime": "Zadajte platný dátum a čas.",
         "duration": "Zadajte platné trvanie.",
+        "time_zone": "Zadajte platné časové pásmo.",
         "identifier": "Zadajte platný identifikátor.",
         "e164": "Zadajte telefónne číslo s medzinárodnou predvoľbou.",
         "starts_with": "Začnite text výrazom „{prefix}“.",
@@ -80,11 +81,11 @@
       },
       "file": {
         "type": "Vyberte súbor v podporovanom formáte.",
-        "minimum": "Súbor musí mať aspoň {size}.",
-        "maximum": "Súbor môže mať najviac {size}.",
+        "minimum": "Vyberte súbor s veľkosťou aspoň {size}.",
+        "maximum": "Vyberte súbor s veľkosťou najviac {size}.",
         "above": "Vyberte súbor väčší ako {size}.",
         "below": "Vyberte súbor menší ako {size}.",
-        "exact": "Súbor musí mať presne {size}."
+        "exact": "Vyberte súbor s veľkosťou presne {size}."
       },
       "value": {
         "minimum": "Zadajte hodnotu aspoň {value}.",
@@ -101,13 +102,6 @@
         "exact": "Vyberte dátum {date}."
       },
       "multiple_of": "Zadajte násobok hodnoty {divisor}."
-    },
-    "ui": {
-      "language": "Jazyk",
-      "appearance": "Vzhľad",
-      "light": "Svetlý",
-      "system": "Systém",
-      "dark": "Tmavý"
     }
   }
 }

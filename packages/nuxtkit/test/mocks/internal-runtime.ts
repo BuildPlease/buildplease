@@ -1,8 +1,7 @@
 interface TestNuxtKitContext {
   readonly logger: {
-    error(input: unknown, options?: { force?: boolean }): void;
+    error(input: unknown): void;
   };
-  readonly debug: boolean;
   readonly config: {
     readonly zodI18n?: {
       readonly keyPrefix: string;
@@ -10,12 +9,8 @@ interface TestNuxtKitContext {
     };
     readonly errors: {
       readonly genericErrorKey: string;
-      readonly genericMessageFallback: string;
     };
   };
-  readonly isSSR: boolean;
-  readonly isClient: boolean;
-  readonly makeSymbol: (key: string) => symbol;
 }
 
 let context: TestNuxtKitContext | undefined;

@@ -1,8 +1,10 @@
-import { inject, injectable } from 'inversify';
+import { delay } from '@buildplease/core';
+import { injectable } from 'inversify';
 
-import type { LoginController } from '~/feature/login/controller';
 import type { LoginDto } from '~/schema';
-import { Symbols } from '~/symbols';
+import { Routes } from '~/symbols';
+
+const LOGIN_DELAY_MS = 2000;
 
 export interface LoginState {
   email?: string;
@@ -13,28 +15,19 @@ export interface LoginState {
 
 @injectable()
 export class LoginViewModel extends ViewModel<LoginState> {
-  constructor(
-    @inject(Symbols.DI.Playground.Feature.Login.Controller)
-    private loginController: LoginController,
-  ) {
+  private readonly localePath = useLocalePath();
+
+  constructor() {
     super({
       email: undefined,
       password: undefined,
       error: null,
       isLoading: false,
     });
-
-    watch(
-      () => this.loginController.isLoading,
-      (newStatus: boolean) => {
-        this.state.isLoading = newStatus;
-      },
-      { immediate: true },
-    );
   }
 
   public async onSubmit(data: LoginDto): Promise<void> {
-    if (this.loginController.isLoading) return;
+    if (this.state.isLoading) return;
 
     this.state.error = null;
     this.state.email = data.email;
@@ -45,7 +38,14 @@ export class LoginViewModel extends ViewModel<LoginState> {
       return;
     }
 
-    await this.loginController.onLogin(this.state.email, this.state.password);
+    this.state.isLoading = true;
+
+    try {
+      await delay(LOGIN_DELAY_MS);
+      await this.router.push(this.localePath(Routes.Dashboard.path));
+    } finally {
+      this.state.isLoading = false;
+    }
   }
 
   public override async onBeforeMount(): Promise<void> {

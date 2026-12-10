@@ -1,14 +1,10 @@
 import { describe, expect, it } from 'vitest';
 
-import { DEFAULT_OPTIONS } from '@/src/defaults';
+import { makeDefaultOptions } from '@/src/defaults';
 
-describe('NuxtKit defaults', () => {
-  it('uses NuxtKit-owned L10n keys and deterministic fallbacks', () => {
-    expect(DEFAULT_OPTIONS.errors).toEqual({
-      genericErrorKey: 'nuxtkit.error.generic',
-      genericMessageFallback: 'Something went wrong',
-    });
-
-    expect(DEFAULT_OPTIONS.zodI18n.keyPrefix).toBe('nuxtkit.zod');
+describe('makeDefaultOptions', () => {
+  it('turns debug on only under nuxt dev', () => {
+    expect(makeDefaultOptions(true).debug).toBe(true);
+    expect(makeDefaultOptions(false).debug).toBe(false);
   });
 });

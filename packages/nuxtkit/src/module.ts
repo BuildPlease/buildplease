@@ -3,7 +3,7 @@ import { defineNuxtModule } from '@nuxt/kit';
 import { MODULE_CONFIG_KEY_NAME, MODULE_PACKAGE_NAME } from '#internal-shared';
 
 import { prepareContext } from './context';
-import { DEFAULT_OPTIONS } from './defaults';
+import { makeDefaultOptions } from './defaults';
 import { prepareAutoImports, prepareI18n, prepareRuntime, prepareRuntimeConfig } from './prepare';
 import type { NuxtKitOptions, NuxtKitPublicRuntimeConfig } from './types';
 
@@ -15,9 +15,8 @@ export default defineNuxtModule<ModuleOptions>({
       nuxt: '>=4.6.0',
     },
   },
-  defaults: DEFAULT_OPTIONS,
+  defaults: (nuxt) => makeDefaultOptions(nuxt.options.dev),
   moduleDependencies: {
-    '@nuxt/ui': {},
     '@nuxtjs/i18n': {
       overrides: {
         types: 'composition',

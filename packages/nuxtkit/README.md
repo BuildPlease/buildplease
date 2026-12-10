@@ -13,7 +13,7 @@ NuxtKit provides utilities and integrations for Nuxt applications.
 ## Installation
 
 ```bash
-pnpm add @buildplease/nuxtkit
+pnpm add @buildplease/nuxtkit @buildplease/core @buildplease/webkit
 ```
 
 ## Configuration

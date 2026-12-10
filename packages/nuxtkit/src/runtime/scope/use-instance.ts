@@ -1,4 +1,4 @@
-import { useScopeController } from './use-scope-controller';
+import { useScopeController } from '#nuxtkit/scope/use-scope-controller';
 
 /**
  * Resolve a dependency from the scope supplied by the application.

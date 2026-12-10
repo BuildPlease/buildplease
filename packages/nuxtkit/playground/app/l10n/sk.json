@@ -3,7 +3,8 @@
     "email": "Email",
     "password": "Heslo",
     "login": "Prihlásiť sa",
-    "copyright": "© {year} Všetky práva vyhradené."
+    "copyright": "© {year} Všetky práva vyhradené.",
+    "language": "Jazyk"
   },
   "placeholder": {
     "email": "Váš email",
@@ -14,36 +15,9 @@
     "complexValidation": "Validácia formulárov"
   },
   "operation": {
-    "label": {
-      "response": "Odpoveď",
-      "lifecycle": "Priebeh",
-      "result": "Výsledok"
-    },
-    "input": {
-      "delayMs": "Trvanie operácie (ms)",
-      "startDelayMs": "Oneskorenie štartu (ms)"
-    },
     "action": {
       "testUnauthorized": "Otestovať neautorizovanú operáciu (presmerovanie)",
-      "testErrorNotifier": "Otestovať chybové hlásenie",
-      "runHttpRequests": "Spustiť HTTP requesty"
-    },
-    "status": {
-      "idle": "Nečinné",
-      "running": "Prebieha",
-      "success": "Úspešné",
-      "error": "Chyba",
-      "canceled": "Zrušené",
-      "waiting": "Čaká",
-      "unauthorized": "Neautorizované"
-    },
-    "preset": {
-      "allSuccess": "Všetko úspešné",
-      "errorMiddle": "500: v strede",
-      "unauthorizedFirst": "Neautorizované: prvý",
-      "unauthorizedMiddle": "Neautorizované: v strede",
-      "unauthorizedLast": "Neautorizované: posledný",
-      "unauthorizedDelayed": "Neautorizované: oneskorené requesty"
+      "testErrorNotifier": "Otestovať chybové hlásenie"
     }
   },
   "page": {
@@ -62,10 +36,6 @@
       "sections": {
         "basicOperations": {
           "title": "Základné operácie"
-        },
-        "httpRequests": {
-          "title": "HTTP Requesty",
-          "description": "Spusti päť zabezpečených HTTP requestov a sleduj ich priebeh, odpovede a zrušenie po neautorizovanej odpovedi."
         }
       }
     },

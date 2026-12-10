@@ -16,7 +16,7 @@ import {
 } from 'vue';
 import { onBeforeRouteLeave, onBeforeRouteUpdate, useRoute } from 'vue-router';
 
-import type { ViewModel } from '#nuxtkit/architecture';
+import type { ViewModel } from '#nuxtkit/view-model/view-model';
 
 /**
  * Attach a ViewModel's lifecycle to Vue/Nuxt hooks.
