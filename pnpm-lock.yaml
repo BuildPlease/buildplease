@@ -183,9 +183,6 @@ settings:
 
 catalogs:
   default:
-    '@nuxt/ui':
-      specifier: 4.13.1
-      version: 4.13.1
     '@nuxtjs/i18n':
       specifier: 10.7.0
       version: 10.7.0
@@ -522,7 +519,7 @@ importers:
         specifier: 1.2.163
         version: 1.2.163
       '@nuxt/ui':
-        specifier: 'catalog:'
+        specifier: 4.13.1
         version: 4.13.1(71f36321ffdbd3ccf08015cfdf3a5de3)
       '@nuxtjs/i18n':
         specifier: 'catalog:'
