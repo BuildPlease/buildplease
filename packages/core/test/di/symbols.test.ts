@@ -82,13 +82,13 @@ describe('Symbols', () => {
   it('accepts the same symbol identity at the same path', () => {
     const extended = Symbols.extend({
       DI: {
-        Formatter: {
-          DateTime: Symbols.DI.Formatter.DateTime,
+        Logging: {
+          Logger: Symbols.DI.Logging.Logger,
         },
       },
     });
 
-    expect(extended.DI.Formatter.DateTime).toBe(Symbols.DI.Formatter.DateTime);
+    expect(extended.DI.Logging.Logger).toBe(Symbols.DI.Logging.Logger);
   });
 
   it('rejects a different symbol identity at the same path', () => {
