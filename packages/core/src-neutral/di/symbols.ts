@@ -10,5 +10,8 @@ export const Symbols = defineSymbols({
       TimeInterval: Symbol.for(`${prefix}.Formatter.TimeInterval`),
       Unit: Symbol.for(`${prefix}.Formatter.Unit`),
     },
+    Logging: {
+      Logger: Symbol.for(`${prefix}.Logging.Logger`),
+    },
   },
 });

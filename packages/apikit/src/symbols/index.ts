@@ -2,7 +2,6 @@ import { defineSymbols, Symbols as ParentSymbols } from '@buildplease/core';
 import { FrameworkIdentity } from '@buildplease/identity';
 
 const prefix = `${FrameworkIdentity.name}.ApiKit.DI`;
-const loggerKey = `${FrameworkIdentity.name}.Core.DI.Logging.Logger`;
 
 export const Symbols = defineSymbols({
   DI: {
@@ -26,9 +25,6 @@ export const Symbols = defineSymbols({
     },
     I18n: {
       Controller: Symbol.for(`${prefix}.I18n.Controller`),
-    },
-    Logging: {
-      Logger: Symbol.for(loggerKey),
     },
     Notification: {
       ChannelController: Symbol.for(`${prefix}.Notification.ChannelController`),
