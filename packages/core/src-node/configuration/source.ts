@@ -23,7 +23,7 @@ export interface ConfigurationSourceValue<out Output> {
   readonly kind: ConfigurationSourceKind;
   readonly options: unknown;
   readonly transforms: readonly ConfigurationSourceTransform[];
-  readonly [CONFIGURATION_SOURCE_OUTPUT]?: Output;
+  readonly [CONFIGURATION_SOURCE_OUTPUT]?: () => Output;
 }
 
 interface ConfigurationSourceBase<Output> extends ConfigurationSourceValue<Output> {

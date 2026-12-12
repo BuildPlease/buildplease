@@ -1,4 +1,5 @@
 import { FrameworkIdentity } from '@buildplease/identity';
+import { clone } from '@internal/neutral/utils/clone';
 import { type EnvironmentRegistry, defineEnvironments } from '@node/configuration/environment';
 import type { ConfigurationSourceValue } from '@node/configuration/source';
 
@@ -23,7 +24,7 @@ export interface ConfigurationField<Output, Required extends boolean = true, Inp
   parse(value: unknown, path: string): Output;
 
   optional(): ConfigurationField<Output | undefined, false, Input | undefined | null>;
-  default(value: Output): ConfigurationField<Output, false, Input>;
+  default(value: Output): ConfigurationField<Output, false, Input | undefined | null>;
 
   map<NextOutput>(transform: (value: Output) => NextOutput): ConfigurationField<NextOutput, Required, Input>;
 }
@@ -34,12 +35,23 @@ export const field = {
       (value, path) => {
         if (typeof value !== 'string') throw new Error(`${path} must be string.`);
 
+        return value;
+      },
+      { required: true, parseDefault: true },
+    );
+  },
+
+  nonBlankString() {
+    return makeField<string, true, string>(
+      (value, path) => {
+        if (typeof value !== 'string') throw new Error(`${path} must be string.`);
+
         const trimmed = value.trim();
         if (!trimmed) throw new Error(`${path} must not be empty.`);
 
         return trimmed;
       },
-      { required: true },
+      { required: true, parseDefault: true },
     );
   },
 
@@ -51,7 +63,7 @@ export const field = {
 
         return number;
       },
-      { required: true },
+      { required: true, parseDefault: true },
     );
   },
 
@@ -69,7 +81,7 @@ export const field = {
 
         throw new Error(`${path} must be boolean.`);
       },
-      { required: true },
+      { required: true, parseDefault: true },
     );
   },
 
@@ -260,22 +272,30 @@ function parseDecimalNumber(value: unknown): number | undefined {
   return Number.isFinite(number) ? number : undefined;
 }
 
-interface MakeFieldOptions<Output, Required extends boolean> {
+interface MakeFieldOptions<Required extends boolean> {
   readonly required: Required;
   readonly hasDefault?: boolean;
-  readonly defaultValue?: Output;
+  readonly parseDefault?: boolean;
 }
 
 function makeField<Output, Required extends boolean, Input = Output>(
   parse: (value: unknown, path: string) => Output,
-  options: MakeFieldOptions<Output, Required>,
+  options: MakeFieldOptions<Required>,
 ): ConfigurationField<Output, Required, Input> {
   const result: ConfigurationField<Output, Required, Input> = {
     required: options.required,
     hasDefault: options.hasDefault ?? false,
-    defaultValue: options.defaultValue,
+    get defaultValue() {
+      return options.hasDefault ? parse(undefined, 'defaultValue') : undefined;
+    },
 
-    parse: parse,
+    parse(value, path) {
+      if (options.required && (value === undefined || value === null)) {
+        throw new Error(`Missing required configuration: ${path}`);
+      }
+
+      return parse(value, path);
+    },
 
     optional() {
       return makeField<Output | undefined, false, Input | undefined | null>(
@@ -283,27 +303,29 @@ function makeField<Output, Required extends boolean, Input = Output>(
           if (value === undefined || value === null) return undefined;
           return parse(value, path);
         },
-        { required: false },
+        { required: false, parseDefault: options.parseDefault },
       );
     },
 
     default(value: Output) {
-      return makeField<Output, false, Input>(parse, {
-        required: false,
-        hasDefault: true,
-        defaultValue: value,
-      });
+      return makeField<Output, false, Input | undefined | null>(
+        (input, path) => {
+          if (input !== undefined && input !== null) return parse(input, path);
+          return options.parseDefault ? parse(value, path) : (clone(value) as Output);
+        },
+        { ...options, required: false, hasDefault: true },
+      );
     },
 
     map<NextOutput>(transform: (value: Output) => NextOutput) {
-      const mappedDefault =
-        options.hasDefault && options.defaultValue !== undefined ? transform(options.defaultValue) : undefined;
-
-      return makeField<NextOutput, Required, Input>((value, path) => transform(parse(value, path)), {
-        required: options.required,
-        hasDefault: options.hasDefault,
-        defaultValue: mappedDefault,
-      });
+      return makeField<NextOutput, Required, Input>(
+        (value, path) => {
+          const output = transform(parse(value, path));
+          if (options.hasDefault && (value === undefined || value === null)) return clone(output) as NextOutput;
+          return output;
+        },
+        { required: options.required, hasDefault: options.hasDefault },
+      );
     },
   };
 

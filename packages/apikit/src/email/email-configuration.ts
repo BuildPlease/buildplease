@@ -4,11 +4,11 @@ export const EmailConfiguration = defineConfiguration('apikit.email', {
   enabled: field.boolean().default(false),
 
   smtp: {
-    host: field.string().optional(),
+    host: field.nonBlankString().optional(),
     port: field.number().optional(),
     secure: field.boolean().optional(),
-    user: field.string().optional(),
-    password: field.string().optional(),
+    user: field.nonBlankString().optional(),
+    password: field.nonBlankString().optional(),
   },
 });
 

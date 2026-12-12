@@ -6,7 +6,7 @@ const PRESSURE_LIMIT_DISABLED = 0;
 
 export const HealthConfiguration = defineConfiguration('apikit.health', {
   enabled: field.boolean().default(true),
-  url: field.string().default(DEFAULT_HEALTH_URL).map(resolveHealthUrl),
+  url: field.nonBlankString().default(DEFAULT_HEALTH_URL).map(resolveHealthUrl),
   pressure: {
     maxEventLoopDelay: field.number().default(PRESSURE_LIMIT_DISABLED),
     maxHeapUsedBytes: field.number().default(PRESSURE_LIMIT_DISABLED),

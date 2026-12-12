@@ -7,7 +7,6 @@ import {
   type ConfigurationBinding,
   type ConfigurationContract,
   type ConfigurationDefinition,
-  type ConfigurationField,
   type ConfigurationInputFromSchema,
   type ConfigurationSchema,
   type InferConfigurationDefinition,
@@ -73,9 +72,9 @@ async function resolveSchema(
   context: InternalResolveContext,
   path: string,
 ): Promise<unknown> {
-  if (isConfigurationField(schema)) return resolveField(schema, input, context, path);
-
   const resolvedInput = await resolveValue(input, context, path);
+  if (isConfigurationField(schema)) return schema.parse(resolvedInput, path);
+
   const source = resolvedInput ?? {};
 
   if (!isPlainObject(source)) {
@@ -89,24 +88,6 @@ async function resolveSchema(
   }
 
   return result;
-}
-
-async function resolveField(
-  field: ConfigurationField<unknown, boolean, unknown>,
-  input: unknown,
-  context: InternalResolveContext,
-  path: string,
-): Promise<unknown> {
-  const resolved = await resolveValue(input, context, path);
-
-  if (resolved === undefined || resolved === null) {
-    if (field.hasDefault) return clone(field.defaultValue);
-    if (!field.required) return undefined;
-
-    throw new Error(`Missing required configuration: ${path}`);
-  }
-
-  return field.parse(resolved, path);
 }
 
 async function resolveValue(input: unknown, context: InternalResolveContext, path: string): Promise<unknown> {

@@ -4,7 +4,7 @@ export type TrustProxy = boolean | string | string[] | ((address: string, hop: n
 
 export const ServerConfiguration = defineConfiguration('apikit.server', {
   debug: field.boolean().default(false),
-  host: field.string(),
+  host: field.nonBlankString(),
   port: field.number(),
   trustProxy: field.custom<TrustProxy>().default(false),
 });

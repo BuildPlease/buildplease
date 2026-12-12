@@ -50,7 +50,7 @@ describe('createPublicConfigurationModule', () => {
 
   it('fails on a missing public value without a default before writing files', () =>
     withDirectory(async (dir) => {
-      process.env.WEBKIT_TEST_API_URL = ' ';
+      delete process.env.WEBKIT_TEST_API_URL;
 
       await expect(createPublicConfigurationModule({ dir: dir, configuration: configuration })).rejects.toThrow(
         'Missing required configuration: public.apiUrl',
@@ -58,13 +58,30 @@ describe('createPublicConfigurationModule', () => {
       expect(existsSync(join(dir, '.webkit/public.mjs'))).toBe(false);
     }));
 
-  it('uses the default for a blank value', () =>
+  it('writes explicit empty public strings without applying defaults', () =>
     withDirectory(async (dir) => {
-      process.env.WEBKIT_TEST_API_URL = 'https://ci.test';
+      process.env.WEBKIT_TEST_API_URL = '';
       process.env.WEBKIT_TEST_EDGE_URL = '';
 
       const result = await createPublicConfigurationModule({ dir: dir, configuration: configuration });
+      const publicModule = readFileSync(join(result.outputDir, 'public.mjs'), 'utf8');
+      const declaration = readFileSync(join(result.outputDir, 'public.d.mts'), 'utf8');
 
-      expect(readFileSync(join(result.outputDir, 'public.mjs'), 'utf8')).toContain('https://fallback.test');
+      expect(publicModule).toContain('"apiUrl": ""');
+      expect(publicModule).toContain('"edgeUrl": ""');
+      expect(publicModule).not.toContain('https://fallback.test');
+      expect(declaration).toContain('readonly "apiUrl": string;');
+      expect(declaration).toContain('readonly "edgeUrl": string;');
+    }));
+
+  it('writes an empty source default with the existing string declaration', () =>
+    withDirectory(async (dir) => {
+      const configuration = defineWebKitConfiguration({
+        public: { apiUrl: from.env('WEBKIT_TEST_API_URL').default('') },
+      });
+      const result = await createPublicConfigurationModule({ dir: dir, configuration: configuration });
+
+      expect(readFileSync(join(result.outputDir, 'public.mjs'), 'utf8')).toContain('"apiUrl": ""');
+      expect(readFileSync(join(result.outputDir, 'public.d.mts'), 'utf8')).toContain('readonly "apiUrl": string;');
     }));
 });

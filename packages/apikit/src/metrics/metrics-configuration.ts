@@ -28,7 +28,7 @@ const DEFAULT_METRICS_NAME = 'metrics';
 export const MetricsConfiguration = defineConfiguration('apikit.metrics', {
   enabled: field.boolean().default(false),
   endpoint: field.custom<MetricsEndpoint>().default(DEFAULT_METRICS_ENDPOINT),
-  name: field.string().default(DEFAULT_METRICS_NAME),
+  name: field.nonBlankString().default(DEFAULT_METRICS_NAME),
   defaultMetrics: field.custom<MetricsDefaultConfig>().default({ enabled: true }),
   routeMetrics: field.custom<MetricsRouteConfig>().default({ enabled: true }),
   clearRegisterOnInit: field.boolean().default(false),

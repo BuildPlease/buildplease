@@ -22,7 +22,7 @@ Core provides typed configuration contracts and resolvers:
 import { defineConfiguration, field, resolveConfiguration } from '@buildplease/core/node';
 
 const ServerConfiguration = defineConfiguration('server', {
-  host: field.string(),
+  host: field.nonBlankString(),
   port: field.number(),
 });
 
@@ -31,6 +31,9 @@ const server = await resolveConfiguration(ServerConfiguration, {
   port: 3000,
 });
 ```
+
+Environment sources preserve empty strings and whitespace. `field.string()` checks only the string type;
+`field.nonBlankString()` trims and rejects blank strings. Source defaults and `.required()` apply only to nullish values.
 
 <br>
 
