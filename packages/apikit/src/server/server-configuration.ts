@@ -3,6 +3,7 @@ import { type InferConfiguration, defineConfiguration, field } from '@buildpleas
 export type TrustProxy = boolean | string | string[] | ((address: string, hop: number) => boolean);
 
 export const ServerConfiguration = defineConfiguration('apikit.server', {
+  identifier: field.nonBlankString(),
   debug: field.boolean().default(false),
   host: field.nonBlankString(),
   port: field.number(),

@@ -18,6 +18,7 @@ describe('defineApiKitConfig', () => {
     });
     const config = defineApiKitConfig(environments, {
       server: {
+        identifier: 'example-api',
         host: '127.0.0.1',
         port: 30000,
       },
@@ -30,6 +31,7 @@ describe('defineApiKitConfig', () => {
   it('normalizes optional custom configurations', () => {
     const config = defineApiKitConfig(environments, {
       server: {
+        identifier: 'example-api',
         host: '127.0.0.1',
         port: 30000,
       },
