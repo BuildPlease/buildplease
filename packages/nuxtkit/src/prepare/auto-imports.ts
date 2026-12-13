@@ -16,6 +16,22 @@ export async function prepareAutoImports(context: NuxtKitContext, _nuxt: Nuxt): 
       from: resolver.resolve('./runtime/networking/ssr-request-cookies-interceptor'),
     },
     {
+      name: 'isSSR',
+      from: resolver.resolve('./runtime/environment'),
+    },
+    {
+      name: 'isCSR',
+      from: resolver.resolve('./runtime/environment'),
+    },
+    {
+      name: 'isDev',
+      from: resolver.resolve('./runtime/environment'),
+    },
+    {
+      name: 'isHydrating',
+      from: resolver.resolve('./runtime/environment'),
+    },
+    {
       name: 'Controller',
       from: resolver.resolve('./runtime/controller/controller'),
       type: true,

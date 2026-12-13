@@ -32,9 +32,13 @@ NuxtKit supports Nuxt `^4.6.0`. Core and WebKit are peer dependencies so consume
 - i18n and L10n integration
 - localized Zod validation
 - localized errors with a configurable `errors.genericMessageFallback`
-- reactive `ControllerImpl` status
+- reactive `ControllerImpl` status and `ViewModel` state with opt-in `fetchBeforeRendering()`
 - networking layer and http basics
-- Nuxt composables and runtime helpers
+- Nuxt composables and runtime helpers (`isSSR`, `isCSR`, `isDev`, `isHydrating()`)
+
+Use `defineState()` for additional reactive state. Override `_fetchBeforeRendering()` and call `fetchBeforeRendering()` with `runOnSSR`, `runOnCSR` or both enabled.
+
+Client fetching skips hydration by default. Set `skipDuringHydration` to `false` to run the hook during hydration.
 
 <br>
 
