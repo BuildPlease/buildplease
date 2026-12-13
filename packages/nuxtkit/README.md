@@ -31,7 +31,7 @@ NuxtKit supports Nuxt `^4.6.0`. Core and WebKit are peer dependencies so consume
 
 - i18n and L10n integration
 - localized Zod validation
-- error presentation helpers
+- localized errors with a configurable `errors.genericMessageFallback`
 - networking layer and http basics
 - Nuxt composables and runtime helpers
 
@@ -47,6 +47,9 @@ export default defineNuxtConfig({
 
   nuxtkit: {
     debug: false,
+    errors: {
+      genericMessageFallback: 'Please try again later.',
+    },
   },
 });
 ```

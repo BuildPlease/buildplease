@@ -31,7 +31,7 @@ export interface ErrorHandlerOptions {
  * 1. If the error is a `CanceledError`, return null.
  * 2. If `options.handle` is provided, return its result.
  * 3. If the error is a `HttpError` with a message, return its message.
- * 4. Otherwise, resolve the configured generic L10n key.
+ * 4. Otherwise, resolve the configured generic L10n key or use the fallback message.
  *
  * @param error - The error object to handle.
  * @param options - Optional configuration for custom handling and logging.
@@ -68,7 +68,9 @@ export function useErrorHandler(error: unknown, options: ErrorHandlerOptions = D
   }
 
   // Step 3: Fallback
-  return useNuxtApp().$i18n.t(kit.config.errors.genericErrorKey);
+  const { genericErrorKey, genericMessageFallback } = kit.config.errors;
+  const i18n = useNuxtApp().$i18n;
+  return i18n.te(genericErrorKey) ? i18n.t(genericErrorKey) : genericMessageFallback;
 }
 
 const DEFAULTS: ErrorHandlerOptions = {
