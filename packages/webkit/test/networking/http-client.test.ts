@@ -3,11 +3,12 @@ import {
   type HttpClientOptions,
   type HttpRequest,
   type HttpRequestOptions,
+  AsyncQueueImpl,
   defineHttpRequest,
   HttpClient,
   HttpError,
 } from '@neutral/networking';
-import { describe, expect, expectTypeOf, it } from 'vitest';
+import { describe, expect, expectTypeOf, it, vi } from 'vitest';
 
 type Client = (value: string) => Promise<string>;
 
@@ -179,6 +180,31 @@ describe('HttpClient', () => {
     await client.execute(request, { headers: { 'accept-language': 'sk' } });
 
     expect(client.options?.headers).toEqual({ 'accept-language': 'de' });
+  });
+
+  it('runs requests in the given queue so clients sharing it are ordered and canceled together', async () => {
+    let release = (): void => undefined;
+    const blocked = defineHttpRequest<Client, string>(async (client) => {
+      await new Promise<void>((resolve) => {
+        release = resolve;
+      });
+      return client('blocked');
+    });
+    const queue = new AsyncQueueImpl('serial');
+    const first = new TestHttpClient({ asyncQueue: queue });
+    const second = new TestHttpClient({ asyncQueue: queue });
+
+    const running = first.execute(blocked);
+    const waiting = second.execute(request);
+    await vi.waitFor(() => expect(first.options).toBeDefined());
+    expect(second.options).toBeUndefined();
+
+    first.asyncQueue.cancelAll();
+
+    await expect(running).rejects.toBeInstanceOf(CanceledError);
+    await expect(waiting).rejects.toBeInstanceOf(CanceledError);
+    expect(second.options).toBeUndefined();
+    release();
   });
 
   it.each([
