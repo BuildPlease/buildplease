@@ -27,8 +27,22 @@ describe('definePluralRules', () => {
 
   it('uses one extra first form for zero', () => {
     const english = setup('en', 'no items | one item | {n} items');
+    const slovak = setup('sk', 'žiadna položka | {n} položka | {n} položky | {n} položiek');
+    const russian = setup('ru', 'нет яблок | {n} яблоко | {n} яблока | {n} яблок');
+    const french = setup('fr', 'aucun élément | {n} élément | {n} éléments');
 
     expect([0, 1, 5].map(english)).toEqual(['no items', 'one item', '5 items']);
+    expect([0, 1, 3, 5].map(slovak)).toEqual(['žiadna položka', '1 položka', '3 položky', '5 položiek']);
+    expect([0, 1, 3, 5].map(russian)).toEqual(['нет яблок', '1 яблоко', '3 яблока', '5 яблок']);
+    expect([0, 1, 2].map(french)).toEqual(['aucun élément', '1 élément', '2 éléments']);
+  });
+
+  it('uses the last form for fractions and round millions', () => {
+    const slovak = setup('sk', '{n} položka | {n} položky | {n} položiek');
+    const french = setup('fr', '{n} élément | {n} éléments');
+
+    expect(slovak(1.5)).toBe('1.5 položiek');
+    expect(french(1_000_000)).toBe('1000000 éléments');
   });
 
   it('rejects an invalid locale code', () => {
