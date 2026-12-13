@@ -61,16 +61,33 @@ Register the import in the application's `package.json`:
 
 ## Runtime
 
-The same startup runs in the browser and on the server:
+Choose the `WebKitApplication` entry point for the scope you need.
+
+| Import                        | Use                                         | Startup failure               |
+| ----------------------------- | ------------------------------------------- | ----------------------------- |
+| `@buildplease/webkit/browser` | Browser application                         | Rejects the startup promise   |
+| `@buildplease/webkit/node`    | Node process                                | Exits with code 1             |
+| `@buildplease/webkit`         | Host-managed scope, such as one SSR request | Returns the error to the host |
+
+The browser and Node entry points use the corresponding `CoreApplication`. All three register the framework assemblies before the application assemblies.
 
 ```ts
-import { WebKitApplication } from '@buildplease/webkit';
-import { appAssembly } from './app';
+import { WebKitApplication } from '@buildplease/webkit/browser';
+import { appAssembly, prepare, close } from './app.js';
 
 const runtime = await WebKitApplication.run({
-  assemblies: [...appAssembly()],
+  hooks: {
+    assemblies: () => [...appAssembly()],
+    prepare: ({ scope }) => prepare(scope),
+    close: ({ scope }) => close(scope),
+  },
 });
+
+// At shutdown
+await runtime.close();
 ```
+
+The runtime awaits `prepare` before returning the scope. Repeated calls to `close()` share one cleanup operation.
 
 <br>
 

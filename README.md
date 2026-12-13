@@ -119,10 +119,10 @@ Register the generated module in `package.json`:
 }
 ```
 
-Start the runtime the same way in the browser and on the server:
+Use `@buildplease/webkit/browser` for browser startup and `@buildplease/webkit/node` for Node process startup.
 
 ```ts
-import { WebKitApplication } from '@buildplease/webkit';
+import { WebKitApplication } from '@buildplease/webkit/browser';
 import configuration from '#webkit/public';
 
 const runtime = await WebKitApplication.run();
