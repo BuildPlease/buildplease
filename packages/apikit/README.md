@@ -71,6 +71,19 @@ await ApiKitApplication.run({
 
 <br>
 
+## Email
+
+Resolve `EmailDeliveryController` through `Symbols.DI.Email.DeliveryController`. Its `send()` method accepts a rendered `EmailMessage` or an `EmailTemplate<TData>`. Templates render with the default EJS formatter. A failed render is logged and rejected before SMTP opens.
+
+| Setting               | Purpose                                                                                 |
+| --------------------- | --------------------------------------------------------------------------------------- |
+| `email.templatesPath` | Template directory, such as `Resources.Email.Templates`. Defaults to `./src/templates`. |
+| `email.globals`       | Shared values under `globals`, including a default UTC `generatedDate`.                 |
+| `templatePath`        | File relative to the template directory. The `.ejs` extension is optional.              |
+| `fallbackPath`        | Alternative file in the same directory tree if the primary file is missing.             |
+
+<br>
+
 ## License
 
 MIT
