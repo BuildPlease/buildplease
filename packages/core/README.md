@@ -37,6 +37,14 @@ Environment sources preserve empty strings and whitespace. `field.string()` chec
 
 <br>
 
+## ObjectId
+
+`id.value` is the trimmed identifier. Both `equals()` and `compare()` trim string arguments.
+
+For an empty or whitespace-only string, `equals()` returns `false` and `compare()` throws.
+
+<br>
+
 ## Application runtime
 
 Use the explicit runtime surface:

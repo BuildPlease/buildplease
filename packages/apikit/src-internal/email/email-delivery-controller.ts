@@ -1,9 +1,16 @@
 import type { Logger } from '@buildplease/core/node';
+import { type EmailTemplateConfig, renderEmailTemplate } from '@src-internal/email/render-email-template';
 import { inject, injectable } from 'inversify';
 import nodemailer, { type SendMailOptions, type Transporter } from 'nodemailer';
 
 import type { ConfigurationController } from '@/configuration';
-import type { EmailConfig, EmailDeliveryController, EmailMessage } from '@/email';
+import type {
+  EmailConfig,
+  EmailDeliveryController,
+  EmailMessage,
+  EmailTemplate,
+  EmailTemplateFormatter,
+} from '@/email';
 import { Symbols } from '@/symbols';
 
 const LOG_PREFIX = '[Email]';
@@ -21,26 +28,33 @@ export class EmailDeliveryControllerImpl implements EmailDeliveryController {
   private transporter?: Transporter;
 
   private readonly smtpConfig?: SmtpConfig;
+  private readonly templates: EmailTemplateConfig;
 
   public constructor(
     @inject(Symbols.DI.Configuration.Controller)
     configuration: ConfigurationController,
     @inject(Symbols.DI.Logging.Logger)
     private readonly logger: Logger,
+    @inject(Symbols.DI.Email.TemplateFormatter)
+    private readonly formatter: EmailTemplateFormatter,
   ) {
-    this.smtpConfig = configuration.email.enabled ? makeSmtpConfig(configuration.email) : undefined;
+    const email = configuration.email;
+    this.templates = { templatesPath: email.templatesPath, globals: email.globals };
+    this.smtpConfig = email.enabled ? makeSmtpConfig(email) : undefined;
   }
 
   // MARK: - Public
 
-  public async send(message: EmailMessage): Promise<void> {
+  public async send(message: EmailMessage | EmailTemplate): Promise<void> {
     if (!this.smtpConfig) {
       this.logger.debug(`${LOG_PREFIX} Sending skipped - disabled`);
       return;
     }
 
+    const email = 'templatePath' in message ? await this.render(message) : message;
+
     try {
-      await this.getTransporter(this.smtpConfig).sendMail(makeMailOptions(message));
+      await this.getTransporter(this.smtpConfig).sendMail(makeMailOptions(email));
     } catch (error) {
       this.logger.error(`${LOG_PREFIX} Send failed`, { error: error });
       throw error;
@@ -48,6 +62,18 @@ export class EmailDeliveryControllerImpl implements EmailDeliveryController {
   }
 
   // MARK: - Private
+
+  private async render(template: EmailTemplate): Promise<EmailMessage> {
+    try {
+      return await renderEmailTemplate(template, this.templates, this.formatter);
+    } catch (error) {
+      this.logger.error(`${LOG_PREFIX} Render failed`, {
+        error: error,
+        details: { templatePath: template.templatePath },
+      });
+      throw error;
+    }
+  }
 
   private getTransporter(smtpConfig: SmtpConfig): Transporter {
     this.transporter ??= nodemailer.createTransport({

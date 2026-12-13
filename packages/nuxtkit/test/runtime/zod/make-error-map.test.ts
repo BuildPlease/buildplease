@@ -18,6 +18,7 @@ function setup(locale = 'en', keyPrefix = 'nuxtkit.zod', messages: Partial<typeo
       zodI18n: { keyPrefix: keyPrefix },
       errors: {
         genericErrorKey: 'nuxtkit.error.generic',
+        genericMessageFallback: 'Something went wrong',
       },
     },
   });

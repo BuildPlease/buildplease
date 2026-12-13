@@ -2,7 +2,8 @@ import type { Awaitable } from '@buildplease/core';
 import { reactive } from 'vue';
 import type { RouteLocationNormalizedLoaded, Router } from 'vue-router';
 
-import { useRoute, useRouter } from '#app';
+import { useNuxtApp, useRoute, useRouter } from '#app';
+import { isCSR, isHydrating, isSSR } from '#nuxtkit/environment';
 import type { ViewModelLifecycle } from '#nuxtkit/view-model/view-model-lifecycle';
 
 /**
@@ -18,7 +19,7 @@ export abstract class ViewModel<T extends Record<string, any> = Record<string, a
   public readonly state: T;
 
   constructor(initialState: T) {
-    this.state = reactive(initialState) as T;
+    this.state = this.defineState(initialState);
   }
 
   /**
@@ -36,6 +37,47 @@ export abstract class ViewModel<T extends Record<string, any> = Record<string, a
   protected get route(): RouteLocationNormalizedLoaded {
     return useRoute();
   }
+
+  /**
+   * Initializes reactive state.
+   *
+   * @template S State shape
+   * @param {S} initialState - Initial state values
+   * @returns {S} Reactive state object preserving the declared state shape
+   */
+  protected defineState<S extends Record<string, any>>(initialState: S): S {
+    return reactive(initialState) as S;
+  }
+
+  /**
+   * Runs `_fetchBeforeRendering` based on rendering context.
+   *
+   * @param {Object} [options] - Fetching options
+   * @param {boolean} [options.runOnSSR=false] - Fetch on SSR
+   * @param {boolean} [options.runOnCSR=false] - Fetch on CSR
+   * @param {boolean} [options.skipDuringHydration=true] - Skip during hydration
+   * @returns {Promise<void>}
+   */
+  public async fetchBeforeRendering({
+    runOnSSR = false,
+    runOnCSR = false,
+    skipDuringHydration = true,
+  }: {
+    runOnSSR?: boolean;
+    runOnCSR?: boolean;
+    skipDuringHydration?: boolean;
+  } = {}): Promise<void> {
+    if ((isSSR && runOnSSR) || (isCSR && runOnCSR && (!skipDuringHydration || !isHydrating()))) {
+      await useNuxtApp().runWithContext(() => this._fetchBeforeRendering());
+    }
+  }
+
+  /**
+   * Optional data fetching hook before rendering.
+   * Override in subclass if needed.
+   * @protected
+   */
+  protected async _fetchBeforeRendering(): Promise<void> {}
 
   // MARK: - Lifecycle (default no-op methods)
 

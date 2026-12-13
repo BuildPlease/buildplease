@@ -2,6 +2,8 @@ import { type InferConfiguration, defineConfiguration, field } from '@buildpleas
 
 export const EmailConfiguration = defineConfiguration('apikit.email', {
   enabled: field.boolean().default(false),
+  templatesPath: field.nonBlankString().default('./src/templates'),
+  globals: field.custom<Record<string, unknown>>().default({}),
 
   smtp: {
     host: field.nonBlankString().optional(),

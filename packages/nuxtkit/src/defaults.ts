@@ -14,6 +14,7 @@ export function makeDefaultOptions(isDevelopment: boolean) {
     },
     errors: {
       genericErrorKey: 'nuxtkit.error.generic',
+      genericMessageFallback: 'Something went wrong',
     },
   } as const satisfies NuxtKitOptions;
 }

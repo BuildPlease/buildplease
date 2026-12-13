@@ -1,6 +1,6 @@
 import { CanceledError, ConversionError, NetworkError, TimeoutError, UnknownError } from '@buildplease/core';
-import { AsyncQueue } from '@internal/neutral/networking/async-queue';
 import { HttpRequestInterceptorPipeline } from '@internal/neutral/networking/http-request-interceptor-pipeline';
+import { type AsyncQueue, AsyncQueueImpl } from '@neutral/networking/async-queue';
 import { HttpError } from '@neutral/networking/http-error';
 import type { HttpErrorInterceptor } from '@neutral/networking/http-error-interceptor';
 import type { HttpRequest } from '@neutral/networking/http-request';
@@ -30,22 +30,30 @@ export interface HttpClientOptions {
 
   /** Optional interceptor applied to errors produced by secured HTTP resources. */
   readonly errorInterceptor?: HttpErrorInterceptor;
+
+  /**
+   * Queue used to execute requests. Share one queue between clients to interrupt them together.
+   *
+   * @default `AsyncQueueImpl` in `parallel` mode
+   */
+  readonly asyncQueue?: AsyncQueue;
 }
 
 export abstract class HttpClient<Client = unknown> {
   private readonly requestOptions: HttpRequestOptions;
   private readonly requestInterceptorPipeline: HttpRequestInterceptorPipeline;
   private readonly errorInterceptor?: HttpErrorInterceptor;
-  private readonly queue = new AsyncQueue();
+  public readonly asyncQueue: AsyncQueue;
 
   public constructor(options: HttpClientOptions = {}) {
     this.requestOptions = options.requestOptions ?? {};
     this.requestInterceptorPipeline = new HttpRequestInterceptorPipeline(options.requestInterceptors);
     this.errorInterceptor = options.errorInterceptor;
+    this.asyncQueue = options.asyncQueue ?? new AsyncQueueImpl();
   }
 
   public execute<Output>(request: HttpRequest<Output, Client>, options?: HttpRequestOptions): Promise<Output> {
-    return this.queue.execute(async () => {
+    return this.asyncQueue.execute(async () => {
       try {
         const requestOptions = await this.makeRequestOptions(request, options);
         const client = this.createClient(requestOptions);
@@ -66,7 +74,7 @@ export abstract class HttpClient<Client = unknown> {
     };
 
     if (resolution === 'interrupt') {
-      await this.queue.interrupt(handle);
+      await this.asyncQueue.interrupt(handle);
     } else {
       await handle();
     }

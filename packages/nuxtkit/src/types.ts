@@ -12,7 +12,7 @@ export interface NuxtKitOptions {
   /** Zod i18n integration (keeps Zod's locale in sync with Nuxt i18n). */
   zodI18n: ZodI18nOptions;
 
-  /** Error message keys. */
+  /** Error messages. */
   errors: {
     /**
      * L10n key for a generic error.
@@ -20,6 +20,9 @@ export interface NuxtKitOptions {
      * @example "error.generic"
      */
     genericErrorKey?: string;
+
+    /** Message shown when the generic error key cannot be resolved. */
+    genericMessageFallback?: string;
   };
 }
 

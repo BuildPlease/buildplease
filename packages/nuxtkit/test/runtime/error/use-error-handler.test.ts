@@ -28,6 +28,7 @@ describe('useErrorHandler', () => {
       config: {
         errors: {
           genericErrorKey: GENERIC_ERROR_KEY,
+          genericMessageFallback: 'Try again later.',
         },
       },
     });
@@ -53,6 +54,12 @@ describe('useErrorHandler', () => {
 
   it('uses the generic error text for non-HTTP errors', () => {
     expect(useErrorHandler(new Error('Technical error'))).toBe(GENERIC_ERROR_MESSAGE);
+  });
+
+  it('uses the configured fallback when the generic translation is missing', () => {
+    resetNuxtApp();
+
+    expect(useErrorHandler(new Error('Technical error'))).toBe('Try again later.');
   });
 
   it('suppresses canceled errors', () => {

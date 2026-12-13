@@ -14,7 +14,7 @@
 pnpm add @buildplease/nuxtkit
 ```
 
-NuxtKit supports Nuxt `^4.6.0`. Core and WebKit are peer dependencies so consumers can share compatible versions with their application.
+NuxtKit declares Nuxt `^4.7.1`, Core and WebKit as peer dependencies.
 
 > [!NOTE]
 > If your application imports Core or WebKit directly, or missing peers are not installed automatically by your package manager, declare the packages explicitly:
@@ -31,9 +31,14 @@ NuxtKit supports Nuxt `^4.6.0`. Core and WebKit are peer dependencies so consume
 
 - i18n and L10n integration
 - localized Zod validation
-- error presentation helpers
-- networking layer and http basics
-- Nuxt composables and runtime helpers
+- localized errors with a configurable `errors.genericMessageFallback`
+- reactive `ControllerImpl` status and `ViewModel` state with opt-in `fetchBeforeRendering()`
+- HTTP requests and interceptors
+- Nuxt composables and runtime helpers (`isSSR`, `isCSR`, `isDev`, `isHydrating()`)
+
+Use `defineState()` for additional reactive state. Override `_fetchBeforeRendering()` and call `fetchBeforeRendering()` with `runOnSSR`, `runOnCSR` or both enabled.
+
+Client fetching skips hydration by default. Set `skipDuringHydration` to `false` to run the hook during hydration.
 
 <br>
 
@@ -47,6 +52,9 @@ export default defineNuxtConfig({
 
   nuxtkit: {
     debug: false,
+    errors: {
+      genericMessageFallback: 'Please try again later.',
+    },
   },
 });
 ```

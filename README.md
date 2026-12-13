@@ -66,10 +66,15 @@ await ApiKitApplication.run({
 });
 ```
 
-Prepare the application and run it in the selected environment:
+Create `.env.production` in the application directory. Leave it empty to use the host and port defaults.
 
 ```bash
 apikit build
+```
+
+Compile `src/main.ts` to `dist/main.js` with your TypeScript build, then start the application.
+
+```bash
 apikit run --env production -- node dist/main.js
 ```
 
@@ -77,6 +82,8 @@ apikit run --env production -- node dist/main.js
 environment.config.ts
         │
    apikit build            prepares .apikit/ from the configuration
+        │
+   TypeScript build        compiles src/main.ts to dist/main.js
         │
    apikit run --env        loads the selected environment and starts the command
         │
@@ -103,7 +110,7 @@ export default defineWebKitConfiguration({
 });
 ```
 
-Generate the configuration module before the application's framework build:
+Set `APP_API_URL` in `.env.production` and generate the public module before building the application.
 
 ```bash
 webkit build --env-file .env.production
@@ -119,10 +126,10 @@ Register the generated module in `package.json`:
 }
 ```
 
-Start the runtime the same way in the browser and on the server:
+Use `@buildplease/webkit/browser` for browser startup and `@buildplease/webkit/node` for Node process startup.
 
 ```ts
-import { WebKitApplication } from '@buildplease/webkit';
+import { WebKitApplication } from '@buildplease/webkit/browser';
 import configuration from '#webkit/public';
 
 const runtime = await WebKitApplication.run();

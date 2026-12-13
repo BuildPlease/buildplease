@@ -9,6 +9,7 @@ interface TestNuxtKitContext {
     };
     readonly errors: {
       readonly genericErrorKey: string;
+      readonly genericMessageFallback: string;
     };
   };
 }

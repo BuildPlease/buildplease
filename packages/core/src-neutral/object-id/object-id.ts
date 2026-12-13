@@ -42,7 +42,7 @@ export class ObjectId implements Equatable, Hashable, JSONSerializable {
   /**
    * Checks value equality.
    *
-   * @param other Another id or raw string, compared as it is.
+   * @param other Another id or a string with optional surrounding whitespace.
    * @returns `true` if both values match.
    *
    * @example
@@ -54,13 +54,14 @@ export class ObjectId implements Equatable, Hashable, JSONSerializable {
   public equals(other: unknown): boolean {
     if (other instanceof ObjectId) return this.value === other.value;
 
-    return this.value === other;
+    return typeof other === 'string' && this.value === other.trim();
   }
 
   /**
    * Compares two ids lexicographically.
    *
-   * @param other Another id or raw string, compared as it is.
+   * @param other Another id or a string with optional surrounding whitespace.
+   * @throws If the string is empty after trimming.
    * @returns -1 if less, 0 if equal, 1 if greater.
    *
    * @example
@@ -69,7 +70,7 @@ export class ObjectId implements Equatable, Hashable, JSONSerializable {
    * ```
    */
   public compare(other: ObjectId | string): -1 | 0 | 1 {
-    const right = other instanceof ObjectId ? other.value : other;
+    const right = ObjectId.from(other).value;
 
     if (this.value === right) return 0;
 
