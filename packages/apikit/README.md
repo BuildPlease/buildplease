@@ -40,7 +40,7 @@ export default defineApiKitConfig(environments, {
 
 ## Build
 
-Prepare the application metadata:
+Generate the application metadata in `.apikit/` before compiling your TypeScript entrypoint.
 
 ```bash
 apikit build
@@ -52,7 +52,7 @@ apikit build
 
 [![Fastify](https://img.shields.io/badge/Fastify-000000?logo=fastify&logoColor=white)](https://fastify.dev/)
 
-Run the application with a selected environment:
+The production environment above loads `.env.production` from the application directory. Create that file and compile `src/main.ts` to `dist/main.js` before running the application.
 
 ```bash
 apikit run --env production -- node dist/main.js
@@ -62,7 +62,7 @@ Start from the application entrypoint:
 
 ```ts
 import { ApiKitApplication } from '@buildplease/apikit';
-import { appAssembly } from './app';
+import { appAssembly } from './app.js';
 
 await ApiKitApplication.run({
   assemblies: () => [...appAssembly()],

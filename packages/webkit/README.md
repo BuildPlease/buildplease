@@ -45,7 +45,9 @@ webkit build --env-file .env.production
 
 `--dir` and `--env-file` resolve against the working directory. Variables already set in the process take precedence over the env file.
 
-WebKit generates `.webkit/public.mjs` and its `.d.mts` declaration. Public values are resolved at build time and ship to the browser. Empty strings and whitespace are preserved; defaults apply only to missing values. A missing value without a default fails the build.
+WebKit generates `.webkit/public.mjs` and its `.d.mts` declaration at build time. Public values ship to the browser.
+
+Empty strings and whitespace are preserved. Defaults apply only to missing values, and a missing value without a default fails the build.
 
 Register the import in the application's `package.json`:
 
