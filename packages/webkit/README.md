@@ -6,7 +6,7 @@
 
 <br>
 
-## Installation
+## 1. Installation
 
 [![Node.js](https://img.shields.io/badge/Node.js-%3E%3D20.12.0-5FA04E?logo=nodedotjs&logoColor=white)](https://nodejs.org/)
 
@@ -18,7 +18,17 @@ pnpm add @buildplease/core @buildplease/webkit
 
 <br>
 
-## Configuration
+## 2. Features
+
+- dependency injection and application assemblies
+- asynchronous operations and remote resources
+- HTTP requests, interception, and error handling
+
+<br>
+
+## 3. How to use
+
+### 3.1 Configuration
 
 Define `environment.config.ts` with the sources of `@buildplease/core`:
 
@@ -35,6 +45,8 @@ export default defineWebKitConfiguration({
   },
 });
 ```
+
+### 3.2 Build
 
 Run before the application's framework build:
 
@@ -59,9 +71,7 @@ Register the import in the application's `package.json`:
 }
 ```
 
-<br>
-
-## Runtime
+### 3.3 Runtime
 
 Choose the `WebKitApplication` entry point for the scope you need.
 
@@ -91,16 +101,79 @@ await runtime.close();
 
 The runtime awaits `prepare` before returning the scope. Repeated calls to `close()` share one cleanup operation.
 
+### 3.4 HTTP
+
+An `HttpClient` subclass creates the client that every request runs on. Define a request once with `defineHttpRequest()` and run it with `httpClient.execute()`.
+
+| `HttpClient` option   | Use                                                                    |
+| --------------------- | ---------------------------------------------------------------------- |
+| `requestOptions`      | Client defaults, merged before request and caller options              |
+| `requestInterceptors` | Applied in registration order after all request options are merged     |
+| `errorInterceptor`    | Handles errors produced by secured remote resources                    |
+| `asyncQueue`          | Queue that runs the requests. Share one to interrupt clients together. |
+
+A failed request rejects with `HttpError`, `NetworkError`, `TimeoutError`, `CanceledError`, `ConversionError` or `UnknownError`.
+
 <br>
 
-## Features
+## 4. Demo
 
-- dependency injection and application assemblies
-- asynchronous operations and remote resources
-- HTTP requests, interception, and error handling
+One `src/main.ts` with the `apiUrl` from the configuration above: an HTTP client bound by an assembly and a request run through it.
+
+```ts
+import {
+  type Assembly,
+  type AssemblyContainer,
+  HttpClient,
+  type HttpRequestOptions,
+  defineHttpRequest,
+} from '@buildplease/webkit';
+import { WebKitApplication } from '@buildplease/webkit/browser';
+import configuration from '#webkit/public';
+
+type Fetch = (path: string) => Promise<Response>;
+
+class FetchHttpClient extends HttpClient<Fetch> {
+  protected override createClient(options: HttpRequestOptions): Fetch {
+    return (path) =>
+      fetch(`${configuration.apiUrl}${path}`, { credentials: options.credentials, headers: options.headers });
+  }
+}
+
+const HttpClientSymbol = Symbol.for('Example.HttpClient');
+
+class ExampleAssembly implements Assembly {
+  public assemble(container: AssemblyContainer): void {
+    container.bind(HttpClientSymbol).toConstantValue(new FetchHttpClient());
+  }
+}
+
+const runtime = await WebKitApplication.run({
+  hooks: { assemblies: () => [new ExampleAssembly()] },
+});
+
+const httpClient = runtime.scope.getInstance<FetchHttpClient>(HttpClientSymbol);
+const hello = defineHttpRequest<Fetch, { message: string }>(async (fetch) => (await fetch('/hello/Ada')).json());
+
+console.log(await httpClient.execute(hello));
+```
+
+With `APP_API_URL` in `.env.production` pointing to the running [ApiKit demo](../apikit#3-demo):
+
+```bash
+webkit build --env-file .env.production
+node src/main.ts
+```
+
+```text
+{ message: 'Hello, Ada' }
+```
+
+> [!NOTE]
+> Node.js runs `src/main.ts` directly by stripping its types. In a browser, the API needs CORS for the page's origin.
 
 <br>
 
-## License
+## 5. License
 
 MIT

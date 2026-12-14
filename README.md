@@ -28,7 +28,7 @@
 
 <br>
 
-## 2. 🚀 Quick start
+## 2. 🚀 How to use
 
 ### 2.1 ApiKit
 
