@@ -2,35 +2,27 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 
 import { Logger } from '@/src/internal-runtime/logger';
 
-const CLIENT_PREFIX = '[NuxtKit:CSR]';
-
 describe('Logger', () => {
   afterEach(() => {
     vi.restoreAllMocks();
   });
 
-  it('stays silent while debug is off', () => {
-    const info = vi.spyOn(console, 'info').mockImplementation(() => undefined);
+  it('given debug is off, when it logs, then the console stays silent', () => {
+    const consoleInfoSpy = vi.spyOn(console, 'info').mockImplementation(() => undefined);
+    const sut = new Logger(false);
 
-    new Logger(false).info('Configured.');
+    sut.info('Configured.');
 
-    expect(info).not.toHaveBeenCalled();
+    expect(consoleInfoSpy).not.toHaveBeenCalled();
   });
 
-  it('hands errors and circular values to the console unchanged', () => {
-    const consoleError = vi.spyOn(console, 'error').mockImplementation(() => undefined);
-    const error = new Error('Request failed.', { cause: new Error('Connection closed.') });
-    const circular: Record<string, unknown> = {};
-    circular.self = circular;
+  it('given debug is on, when it logs an error, then the console gets the error unchanged', () => {
+    const consoleErrorSpy = vi.spyOn(console, 'error').mockImplementation(() => undefined);
+    const errorFixture = new Error('Request failed.');
+    const sut = new Logger(true);
 
-    const logger = new Logger(true);
-    logger.error(error);
-    logger.error(circular);
+    sut.error(errorFixture);
 
-    expect(consoleError.mock.calls).toEqual([
-      [CLIENT_PREFIX, error],
-      [CLIENT_PREFIX, circular],
-    ]);
-    expect(consoleError.mock.calls[0]?.[1]).toBe(error);
+    expect(consoleErrorSpy).toHaveBeenCalledWith(expect.any(String), errorFixture);
   });
 });

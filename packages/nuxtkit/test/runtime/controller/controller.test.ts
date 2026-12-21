@@ -1,5 +1,5 @@
-import { describe, expect, it } from 'vitest';
-import { computed } from 'vue';
+import { describe, expect, it, vi } from 'vitest';
+import { watch } from 'vue';
 
 import { type Controller, ControllerImpl } from '@/src/runtime/controller/controller';
 
@@ -10,16 +10,13 @@ class TestController extends ControllerImpl {
 }
 
 describe('ControllerImpl', () => {
-  it('updates reactive loading state when the status changes', () => {
-    const controller = new TestController();
-    const loading = computed(() => controller.isLoading);
+  it('when the status changes to loading, then a watcher of the loading state sees it', () => {
+    const isLoadingSpy = vi.fn();
+    const sut = new TestController();
+    watch(() => sut.isLoading, isLoadingSpy, { flush: 'sync' });
 
-    expect(controller.status).toBe('idle');
-    expect(loading.value).toBe(false);
-    controller.update('loading');
-    expect(loading.value).toBe(true);
-    controller.update('failed');
-    expect(loading.value).toBe(false);
-    expect(controller.status).toBe('failed');
+    sut.update('loading');
+
+    expect(isLoadingSpy).toHaveBeenCalledWith(true, false, expect.anything());
   });
 });

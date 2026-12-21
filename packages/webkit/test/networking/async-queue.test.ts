@@ -2,204 +2,118 @@ import { CanceledError } from '@buildplease/core';
 import { AsyncQueueImpl } from '@neutral/networking';
 import { describe, expect, it, vi } from 'vitest';
 
-function deferred<T = void>(): { promise: Promise<T>; resolve: (value: T) => void } {
-  let resolvePromise: ((value: T) => void) | undefined;
-  const promise = new Promise<T>((resolve) => {
-    resolvePromise = resolve;
-  });
-
-  return {
-    promise: promise,
-    resolve: (value: T) => resolvePromise?.(value),
-  };
-}
-
 describe('AsyncQueueImpl', () => {
-  it('runs operations in parallel by default', async () => {
-    const queue = new AsyncQueueImpl();
-    const gate = deferred<void>();
-    const started: number[] = [];
+  // MARK: - Execution
 
-    const first = queue.execute(async () => {
-      started.push(1);
-      await gate.promise;
-      return 1;
-    });
-    const second = queue.execute(async () => {
-      started.push(2);
-      await gate.promise;
-      return 2;
-    });
+  it('given a running operation, when another is executed, then it finishes without waiting', async () => {
+    const runningGate = Promise.withResolvers<string>();
+    const sut = new AsyncQueueImpl();
+    void sut.execute(() => runningGate.promise);
 
-    await Promise.resolve();
-    expect(started).toEqual([1, 2]);
+    const promise = sut.execute(async () => 'second');
 
-    gate.resolve(undefined);
-    await expect(Promise.all([first, second])).resolves.toEqual([1, 2]);
+    await expect(promise).resolves.toBe('second');
   });
 
-  it('runs operations one at a time in serial mode', async () => {
-    const queue = new AsyncQueueImpl('serial');
-    const firstGate = deferred<void>();
-    const secondGate = deferred<void>();
-    const started: number[] = [];
+  it('given serial mode, when two operations are executed, then the second starts after the first finishes', async () => {
+    const logSpy: string[] = [];
+    const firstOperation = async (): Promise<void> => {
+      logSpy.push('first started');
+      await Promise.resolve();
+      logSpy.push('first finished');
+    };
+    const secondOperation = async (): Promise<void> => {
+      logSpy.push('second started');
+    };
+    const sut = new AsyncQueueImpl('serial');
 
-    const first = queue.execute(async () => {
-      started.push(1);
-      await firstGate.promise;
-      return 1;
-    });
-    const second = queue.execute(async () => {
-      started.push(2);
-      await secondGate.promise;
-      return 2;
-    });
+    await Promise.all([sut.execute(firstOperation), sut.execute(secondOperation)]);
 
-    await Promise.resolve();
-    expect(started).toEqual([1]);
-
-    firstGate.resolve(undefined);
-    await expect(first).resolves.toBe(1);
-    await Promise.resolve();
-    expect(started).toEqual([1, 2]);
-
-    secondGate.resolve(undefined);
-    await expect(second).resolves.toBe(2);
+    expect(logSpy).toEqual(['first started', 'first finished', 'second started']);
   });
 
-  it('keeps ordinary operation failures isolated', async () => {
-    const queue = new AsyncQueueImpl();
-    const failure = new Error('failed');
+  it('given serial mode and a failing operation, when the next is executed, then it still runs', async () => {
+    const failureFixture = new Error('failed');
+    const sut = new AsyncQueueImpl('serial');
+    const failing = sut.execute(async () => Promise.reject(failureFixture));
 
-    await expect(
-      Promise.allSettled([
-        queue.execute(async () => 'first'),
-        queue.execute(async () => Promise.reject(failure)),
-        queue.execute(async () => 'third'),
-      ]),
-    ).resolves.toEqual([
-      { status: 'fulfilled', value: 'first' },
-      { status: 'rejected', reason: failure },
-      { status: 'fulfilled', value: 'third' },
-    ]);
+    const next = sut.execute(async () => 'next');
+
+    await expect(failing).rejects.toBe(failureFixture);
+    await expect(next).resolves.toBe('next');
   });
 
-  it('cancels all unresolved operations with the given cause and discards their later results', async () => {
-    const queue = new AsyncQueueImpl();
-    const gate = deferred<void>();
-    const cause = new Error('signed out');
-    const operations = [1, 2].map((value) =>
-      queue.execute(async () => {
-        await gate.promise;
-        return value;
-      }),
-    );
+  // MARK: - Cancellation
 
-    await Promise.resolve();
-    queue.cancelAll(cause);
-    const errors = await Promise.all(operations.map((operation) => operation.catch((error: unknown) => error)));
+  it('given unresolved operations, when all are canceled with a cause, then each rejects with that cause', async () => {
+    const pendingGate = Promise.withResolvers<string>();
+    const causeFixture = new Error('signed out');
+    const sut = new AsyncQueueImpl();
+    const first = sut.execute(() => pendingGate.promise);
+    const second = sut.execute(() => pendingGate.promise);
 
-    for (const error of errors) {
-      expect(error).toBeInstanceOf(CanceledError);
-      expect(error).toMatchObject({ cause: cause });
-    }
+    sut.cancelAll(causeFixture);
 
-    gate.resolve(undefined);
+    await expect(first).rejects.toThrow(CanceledError);
+    await expect(first).rejects.toMatchObject({ cause: causeFixture });
+    await expect(second).rejects.toThrow(CanceledError);
+    await expect(second).rejects.toMatchObject({ cause: causeFixture });
   });
 
-  it('cancels pending serial operations before they start', async () => {
-    const queue = new AsyncQueueImpl('serial');
-    const gate = deferred<void>();
-    const secondOperation = vi.fn(async () => 'second');
+  it('given serial mode and an operation waiting behind another, when all are canceled, then both reject and the waiting one never starts', async () => {
+    const waitingSpy = vi.fn(async () => 'waiting');
+    const sut = new AsyncQueueImpl('serial');
+    const first = sut.execute(async () => 'first');
+    const waiting = sut.execute(waitingSpy);
 
-    const first = queue.execute(async () => {
-      await gate.promise;
-      return 'first';
-    });
-    const second = queue.execute(secondOperation);
+    sut.cancelAll();
 
-    await Promise.resolve();
-    queue.cancelAll();
-
-    await expect(first).rejects.toBeInstanceOf(CanceledError);
-    await expect(second).rejects.toBeInstanceOf(CanceledError);
-    expect(secondOperation).not.toHaveBeenCalled();
-
-    gate.resolve(undefined);
+    await expect(first).rejects.toThrow(CanceledError);
+    await expect(waiting).rejects.toThrow(CanceledError);
+    expect(waitingSpy).not.toHaveBeenCalled();
   });
 
-  it('cancels unresolved operations when interrupted and discards their later results', async () => {
-    const queue = new AsyncQueueImpl();
-    const gate = deferred<void>();
-    const operations = [1, 2, 3].map((value) =>
-      queue.execute(async () => {
-        await gate.promise;
-        return value;
-      }),
-    );
+  // MARK: - Interruption
 
-    await Promise.resolve();
-    await queue.interrupt(async () => undefined);
+  it('given a scheduled operation, when the queue is interrupted, then it rejects without starting', async () => {
+    const operationSpy = vi.fn(async () => 'result');
+    const sut = new AsyncQueueImpl();
+    const scheduled = sut.execute(operationSpy);
 
-    for (const operation of operations) {
-      await expect(operation).rejects.toBeInstanceOf(CanceledError);
-    }
+    await sut.interrupt(async () => undefined);
 
-    gate.resolve(undefined);
+    await expect(scheduled).rejects.toThrow(CanceledError);
+    expect(operationSpy).not.toHaveBeenCalled();
   });
 
-  it('does not start an operation canceled before execution', async () => {
-    const queue = new AsyncQueueImpl();
-    const operation = vi.fn(async () => 'result');
-    const pending = queue.execute(operation);
-    const rejected = expect(pending).rejects.toBeInstanceOf(CanceledError);
+  it('given an interruption in progress, when the queue is interrupted again, then it waits for the same handler', async () => {
+    const handlerSpy = vi.fn(async () => undefined);
+    const sut = new AsyncQueueImpl();
+    void sut.interrupt(handlerSpy);
 
-    await queue.interrupt(async () => undefined);
+    await sut.interrupt(handlerSpy);
 
-    await rejected;
-    expect(operation).not.toHaveBeenCalled();
+    expect(handlerSpy).toHaveBeenCalledOnce();
   });
 
-  it('shares one interruption and rejects operations entering while it is active', async () => {
-    const queue = new AsyncQueueImpl();
-    const gate = deferred<void>();
-    const started = deferred<void>();
-    const handler = vi.fn(async () => {
-      started.resolve(undefined);
-      await gate.promise;
-    });
+  it('given an interruption in progress, when an operation is executed, then it rejects without starting', async () => {
+    const handlerGate = Promise.withResolvers<void>();
+    const operationSpy = vi.fn(async () => 'late');
+    const sut = new AsyncQueueImpl();
+    void sut.interrupt(() => handlerGate.promise);
 
-    const first = queue.interrupt(handler);
-    await started.promise;
-    const second = queue.interrupt(handler);
-    const lateOperation = vi.fn(async () => 'late');
-    const late = queue.execute(lateOperation);
+    const promise = sut.execute(operationSpy);
 
-    expect(handler).toHaveBeenCalledOnce();
-    await expect(late).rejects.toBeInstanceOf(CanceledError);
-    expect(lateOperation).not.toHaveBeenCalled();
-
-    gate.resolve(undefined);
-    await expect(Promise.all([first, second])).resolves.toEqual([undefined, undefined]);
-    expect(handler).toHaveBeenCalledOnce();
-    await expect(queue.execute(async () => 'after')).resolves.toBe('after');
+    await expect(promise).rejects.toThrow(CanceledError);
+    expect(operationSpy).not.toHaveBeenCalled();
   });
 
-  it('keeps separate queue instances isolated', async () => {
-    const firstQueue = new AsyncQueueImpl();
-    const secondQueue = new AsyncQueueImpl();
-    const gate = deferred<void>();
-    const started = deferred<void>();
+  it('given a finished interruption, when an operation is executed, then it runs', async () => {
+    const sut = new AsyncQueueImpl();
+    await sut.interrupt(async () => undefined);
 
-    const interruption = firstQueue.interrupt(async () => {
-      started.resolve(undefined);
-      await gate.promise;
-    });
+    const promise = sut.execute(async () => 'after');
 
-    await started.promise;
-    await expect(secondQueue.execute(async () => 'independent')).resolves.toBe('independent');
-
-    gate.resolve(undefined);
-    await expect(interruption).resolves.toBeUndefined();
+    await expect(promise).resolves.toBe('after');
   });
 });

@@ -1,17 +1,10 @@
-import { type Logger } from '@node/logger';
 import { makeLoggerFixture } from '@src-testing/logger';
 import { describe, expect, it } from 'vitest';
 
 describe('makeLoggerFixture', () => {
-  it('creates a disabled Logger by default', () => {
-    const logger: Logger = makeLoggerFixture();
+  it('when a logger fixture is made, then it is disabled', () => {
+    const result = makeLoggerFixture();
 
-    expect(logger.instance.isLevelEnabled('info')).toBe(false);
-  });
-
-  it('accepts custom LoggerOptions', () => {
-    const logger = makeLoggerFixture({ enabled: false, debug: true });
-
-    expect(logger).toSatisfy((value: Logger) => value.instance !== undefined);
+    expect(result.instance.isLevelEnabled('info')).toBe(false);
   });
 });

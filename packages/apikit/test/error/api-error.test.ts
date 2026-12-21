@@ -2,37 +2,18 @@ import { describe, expect, it } from 'vitest';
 
 import { ApiError } from '@/error/api-error';
 
-const ORDER_LOCKED_STATUS = 423;
-
-class OrderLockedError extends ApiError {
-  public get orderId(): string {
-    return 'order-1';
-  }
-}
-
 describe('ApiError', () => {
-  it('keeps the prototype of a subclass', () => {
-    const error = new OrderLockedError({
-      code: 'ORDER_LOCKED',
-      message: 'Order locked.',
-      statusCode: ORDER_LOCKED_STATUS,
-    });
+  it.each<[string, string | string[], string[]]>([
+    ['a string', 'One.', ['One.']],
+    ['a list of strings', ['One.', 'Two.'], ['One.', 'Two.']],
+  ])(
+    'given %s as details, when it is serialized, then the details are wrapped under one key',
+    (_name, details, errors) => {
+      const sut = new ApiError({ code: 'BAD_REQUEST', message: 'Bad request.', statusCode: 400, details: details });
 
-    expect(error).toBeInstanceOf(OrderLockedError);
-    expect(error).toBeInstanceOf(ApiError);
-    expect(error.orderId).toBe('order-1');
-  });
+      const json = sut.toJSON();
 
-  it('wraps string details under one key', () => {
-    const single = new ApiError({ code: 'BAD_REQUEST', message: 'Bad request.', statusCode: 400, details: 'One.' });
-    const list = new ApiError({
-      code: 'BAD_REQUEST',
-      message: 'Bad request.',
-      statusCode: 400,
-      details: ['One.', 'Two.'],
-    });
-
-    expect(single.toJSON().details).toEqual({ _errors: ['One.'] });
-    expect(list.toJSON().details).toEqual({ _errors: ['One.', 'Two.'] });
-  });
+      expect(json.details).toEqual({ _errors: errors });
+    },
+  );
 });

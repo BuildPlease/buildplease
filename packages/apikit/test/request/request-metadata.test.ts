@@ -1,13 +1,23 @@
 import requestMetadataPlugin from '@src-internal/server/plugins/request-metadata';
-import Fastify from 'fastify';
-import { describe, expect, it } from 'vitest';
+import Fastify, { type FastifyInstance } from 'fastify';
+import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 
 import { makeServerPluginOptionsFixture } from '#test/fixtures/server/server-plugin-options';
 
-describe('Request metadata', () => {
-  it('takes the client IP from the connection, not from client headers', async () => {
-    const server = Fastify();
-    await server.register(requestMetadataPlugin, makeServerPluginOptionsFixture());
+describe('requestMetadataPlugin', () => {
+  const sut = requestMetadataPlugin;
+  let server: FastifyInstance;
+
+  beforeEach(() => {
+    server = Fastify();
+  });
+
+  afterEach(async () => {
+    await server.close();
+  });
+
+  it('given client IP headers, when a request arrives, then the IP is taken from the connection', async () => {
+    await server.register(sut, makeServerPluginOptionsFixture());
     server.get('/ip', async (request) => request.metadata.ip);
 
     const response = await server.inject({

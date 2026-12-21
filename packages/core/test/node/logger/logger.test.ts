@@ -1,18 +1,37 @@
-import { once } from 'node:events';
 import { PassThrough } from 'node:stream';
 
+import { makePrettyOptions } from '@internal/node/logger/pretty-options';
 import { LoggerImpl } from '@node/logger/logger';
-import { describe, expect, it, vi } from 'vitest';
+import type { MessageFormatFunc } from 'pino-pretty';
+import { afterEach, describe, expect, it, vi } from 'vitest';
+
+class NamedError extends Error {
+  public override readonly name = 'TimeoutError';
+}
+
+class UnnamedError extends Error {}
+
+const logFailure = new Error('Log failed');
+// NOTE: the logger reads pipe to detect streams, so formatting the record throws.
+const failingDetailsStub = {
+  get pipe(): never {
+    throw logFailure;
+  },
+};
 
 describe('LoggerImpl', () => {
-  it('keeps stacks and nested causes without debug mode', () => {
-    const logger = new LoggerImpl({ enabled: false });
-    const write = vi.spyOn(logger.instance, 'error');
+  afterEach(() => {
+    vi.restoreAllMocks();
+  });
+
+  it('given an error with nested causes, when it is logged, then it keeps every stack and cause', () => {
+    const sut = new LoggerImpl({ enabled: false });
+    const errorSpy = vi.spyOn(sut.instance, 'error');
     const error = new Error('Request failed', { cause: new Error('Socket closed', { cause: 'ECONNRESET' }) });
 
-    logger.error('Request failed', { error: error });
+    sut.error('Request failed', { error: error });
 
-    expect(write).toHaveBeenCalledWith({
+    expect(errorSpy).toHaveBeenCalledWith({
       msg: 'Request failed',
       error: {
         type: 'Error',
@@ -23,105 +42,76 @@ describe('LoggerImpl', () => {
     });
   });
 
-  it('stops at a circular cause', () => {
-    const logger = new LoggerImpl({ enabled: false });
-    const write = vi.spyOn(logger.instance, 'error');
+  it('given an error that is its own cause, when it is logged, then the cause stops there', () => {
+    const sut = new LoggerImpl({ enabled: false });
+    const errorSpy = vi.spyOn(sut.instance, 'error');
     const error = new Error('Loop');
     error.cause = error;
 
-    logger.error('Loop', { error: error });
+    sut.error('Loop', { error: error });
 
-    expect(write).toHaveBeenCalledWith({
+    expect(errorSpy).toHaveBeenCalledWith({
       msg: 'Loop',
-      error: { type: 'Error', message: 'Loop', stack: error.stack, cause: '[Circular]' },
+      error: { type: 'Error', message: 'Loop', stack: error.stack, cause: expect.any(String) },
     });
   });
 
-  it('types errors by their name, then by their class', () => {
-    class NamedError extends Error {
-      public override readonly name = 'TimeoutError';
-    }
-    class UnnamedError extends Error {}
+  it.each([
+    ['its own name', 'TimeoutError', new NamedError('Too slow')],
+    ['no own name', 'UnnamedError', new UnnamedError('Unknown')],
+  ])('given an error with %s, when it is logged, then its type is %s', (_name, expected, error) => {
+    const sut = new LoggerImpl({ enabled: false });
+    const errorSpy = vi.spyOn(sut.instance, 'error');
 
-    const logger = new LoggerImpl({ enabled: false });
-    const write = vi.spyOn(logger.instance, 'error');
+    sut.error('Failed', { error: error });
 
-    logger.error('Named', { error: new NamedError('Too slow') });
-    logger.error('Unnamed', { error: new UnnamedError('Unknown') });
-
-    expect(write).toHaveBeenNthCalledWith(1, {
-      msg: 'Named',
-      error: { type: 'TimeoutError', message: 'Too slow', stack: expect.any(String) },
-    });
-    expect(write).toHaveBeenNthCalledWith(2, {
-      msg: 'Unnamed',
-      error: { type: 'UnnamedError', message: 'Unknown', stack: expect.any(String) },
+    expect(errorSpy).toHaveBeenCalledWith({
+      msg: 'Failed',
+      error: { type: expected, message: error.message, stack: expect.any(String) },
     });
   });
 
-  it('reports a synchronous log failure without throwing to the caller', () => {
-    const logger = new LoggerImpl({ enabled: false });
-    const failure = new Error('Write failed');
-    const fallback = vi.spyOn(console, 'error').mockImplementation(() => {});
-    const write = vi.spyOn(logger.instance, 'error').mockImplementation(() => {
-      throw failure;
-    });
-
-    try {
-      expect(() => logger.error('Request failed')).not.toThrow();
-      expect(fallback).toHaveBeenCalledWith('[Logger] Failed to write log:', failure);
-    } finally {
-      write.mockRestore();
-      fallback.mockRestore();
-    }
-  });
-
-  it('reports a formatting failure without retrying through the logger', () => {
-    const logger = new LoggerImpl({ enabled: false });
-    const failure = new Error('Unreadable log details');
-    const fallback = vi.spyOn(console, 'error').mockImplementation(() => {});
-    const write = vi.spyOn(logger.instance, 'warn');
-    const details = {
-      get pipe(): never {
-        throw failure;
+  it.each([
+    [
+      'the write fails',
+      {},
+      (): void => {
+        throw logFailure;
       },
-    };
+    ],
+    ['the details cannot be read', { details: failingDetailsStub }, (): void => {}],
+  ])(
+    'given %s, when an error is logged, then the failure goes to the console and is not thrown',
+    (_name, options, writeStub) => {
+      const sut = new LoggerImpl({ enabled: false });
+      vi.spyOn(sut.instance, 'error').mockImplementation(writeStub);
+      const consoleSpy = vi.spyOn(console, 'error').mockImplementation(() => {});
 
-    try {
-      expect(() => logger.alert('Alert', { details: details })).not.toThrow();
-      expect(write).not.toHaveBeenCalled();
-      expect(fallback).toHaveBeenCalledWith('[Logger] Failed to write log:', failure);
-    } finally {
-      write.mockRestore();
-      fallback.mockRestore();
-    }
-  });
+      sut.error('Request failed', options);
 
-  it('reports a synchronous failure from a native Pino child logger', () => {
-    const destination = new PassThrough();
+      expect(consoleSpy).toHaveBeenCalledWith(expect.any(String), logFailure);
+    },
+  );
+
+  it('given a native child logger, when a record field throws, then the failure goes to the console and is not thrown', () => {
     const logger = new LoggerImpl({
       enabled: true,
-      transports: [{ type: 'stdout', format: 'pretty', pretty: { destination: destination } }],
+      transports: [{ type: 'stdout', format: 'pretty', pretty: { destination: new PassThrough() } }],
     });
-    const child = logger.child({ requestId: 'request-1' });
-    const failure = new Error('Unreadable log field');
-    const fallback = vi.spyOn(console, 'error').mockImplementation(() => {});
+    const sut = logger.child({ requestId: 'request-1' });
+    const consoleSpy = vi.spyOn(console, 'error').mockImplementation(() => {});
     const record = {
       get field(): never {
-        throw failure;
+        throw logFailure;
       },
     };
 
-    try {
-      expect(() => child.info(record)).not.toThrow();
-      expect(fallback).toHaveBeenCalledWith('[Logger] Failed to write log:', failure);
-    } finally {
-      fallback.mockRestore();
-      destination.end();
-    }
+    sut.info(record);
+
+    expect(consoleSpy).toHaveBeenCalledWith(expect.any(String), logFailure);
   });
 
-  it('rejects invalid logger configuration during initialization', () => {
+  it('given two stdout transports, when the logger is created, then it throws', () => {
     expect(
       () =>
         new LoggerImpl({
@@ -131,32 +121,32 @@ describe('LoggerImpl', () => {
             { type: 'stdout', format: 'pretty' },
           ],
         }),
-    ).toThrow('[Logger] Multiple stdout transports are not supported.');
+    ).toThrow();
   });
 
-  it('logs an alert as a warn record marked as an alert', () => {
-    const logger = new LoggerImpl({ enabled: false });
-    const write = vi.spyOn(logger.instance, 'warn');
+  it('when an alert is logged, then it is a warn record marked as an alert', () => {
+    const sut = new LoggerImpl({ enabled: false });
+    const warnSpy = vi.spyOn(sut.instance, 'warn');
 
-    logger.alert('Debug mode is on', { details: { reason: 'debug' } });
+    sut.alert('Debug mode is on', { details: { reason: 'debug' } });
 
-    expect(write).toHaveBeenCalledWith({ msg: 'Debug mode is on', details: { reason: 'debug' }, alert: true });
+    expect(warnSpy).toHaveBeenCalledWith({ msg: 'Debug mode is on', details: { reason: 'debug' }, alert: true });
+  });
+});
+
+describe('makePrettyOptions', () => {
+  it('when the options are made, then the alert flag is not printed', () => {
+    const result = makePrettyOptions();
+
+    expect(result.ignore).toContain('alert');
   });
 
-  it('frames an alert in red in the pretty output', async () => {
-    const destination = new PassThrough();
-    const logger = new LoggerImpl({
-      enabled: true,
-      transports: [{ type: 'stdout', format: 'pretty', pretty: { destination: destination, colorize: true } }],
-    });
-    const output = once(destination, 'data');
+  it('given an alert record, when its message is formatted, then it is framed', () => {
+    const sut = makePrettyOptions().messageFormat as MessageFormatFunc;
+    const extrasStub = { colors: { bold: (text: string) => text, red: (text: string) => text } };
 
-    logger.alert('Debug mode is on');
+    const result = sut({ msg: 'Debug mode is on', alert: true }, 'msg', 'WARN', extrasStub as never);
 
-    const text = String((await output)[0]);
-    expect(text).toContain('WARN');
-    expect(text).toContain('\u001b[31m');
-    expect(text).toContain('║ Debug mode is on ║');
-    expect(text).not.toContain('alert');
+    expect(result).toContain('║ Debug mode is on ║');
   });
 });

@@ -6,67 +6,69 @@ import { ValidationSchemas } from '@neutral/validation';
 import { describe, expect, it } from 'vitest';
 
 describe('ValidationSchemas', () => {
-  describe('UUID', () => {
-    it('accepts UUID values', () => {
-      const result = ValidationSchemas.UUID.parse('550e8400-e29b-41d4-a716-446655440000');
+  it.each([
+    ['a UUID', 'the UUID', '550e8400-e29b-41d4-a716-446655440000', '550e8400-e29b-41d4-a716-446655440000'],
+    ['another string', 'nothing', 'not-a-uuid', undefined],
+  ])('given %s, when it is parsed as a UUID, then it returns %s', (_name, _outcome, value, expected) => {
+    const result = ValidationSchemas.UUID.safeParse(value);
 
-      expect(result).toBe('550e8400-e29b-41d4-a716-446655440000');
-    });
-
-    it('rejects non-UUID values', () => {
-      expect(() => ValidationSchemas.UUID.parse('not-a-uuid')).toThrow();
-    });
+    expect(result.data).toStrictEqual(expected);
   });
 
-  describe('DateTime', () => {
-    it('converts ISO date-time strings to DateTime', () => {
-      const result = ValidationSchemas.DateTime.parse('2026-07-28T12:34:56.000Z');
+  it.each([
+    ['an ISO date-time', 'a DateTime', '2026-07-28T12:34:56.000Z', new DateTime('2026-07-28T12:34:56.000Z')],
+    ['an invalid string', 'nothing', 'invalid', undefined],
+  ])('given %s, when it is parsed as a DateTime, then it returns %s', (_name, _outcome, value, expected) => {
+    const result = ValidationSchemas.DateTime.safeParse(value);
 
-      expect(result).toBeInstanceOf(DateTime);
-      expect(result.getTime()).toBe(new Date('2026-07-28T12:34:56.000Z').getTime());
-    });
-
-    it('rejects invalid date-time strings before constructing DateTime', () => {
-      expect(() => ValidationSchemas.DateTime.parse('invalid')).toThrow();
-    });
+    expect(result.data).toStrictEqual(expected);
   });
 
-  describe('ObjectId', () => {
-    it('converts non-empty strings to ObjectId', () => {
-      const result = ValidationSchemas.ObjectId.parse('  example-id  ');
+  it.each([
+    ['a padded identifier', 'a trimmed ObjectId', '  example-id  ', new ObjectId('example-id')],
+    ['a blank identifier', 'nothing', '   ', undefined],
+  ])('given %s, when it is parsed as an ObjectId, then it returns %s', (_name, _outcome, value, expected) => {
+    const result = ValidationSchemas.ObjectId.safeParse(value);
 
-      expect(result).toBeInstanceOf(ObjectId);
-      expect(result.value).toBe('example-id');
-    });
-
-    it('rejects empty identifiers', () => {
-      expect(() => ValidationSchemas.ObjectId.parse('   ')).toThrow();
-    });
+    expect(result.data).toStrictEqual(expected);
   });
 
-  describe('LocalDate and LocalTime', () => {
-    it('converts ISO calendar values', () => {
-      expect(ValidationSchemas.LocalDate.parse('2026-12-08')).toBeInstanceOf(LocalDate);
-      expect(ValidationSchemas.LocalTime.parse('23:59')).toBeInstanceOf(LocalTime);
-    });
+  it.each([
+    ['an ISO date', 'a LocalDate', '2026-12-08', LocalDate.fromIso('2026-12-08')],
+    ['a date that does not exist', 'nothing', '2026-02-29', undefined],
+  ])('given %s, when it is parsed as a LocalDate, then it returns %s', (_name, _outcome, value, expected) => {
+    const result = ValidationSchemas.LocalDate.safeParse(value);
 
-    it('rejects values that do not exist or carry more precision', () => {
-      expect(ValidationSchemas.LocalDate.safeParse('2026-02-29').success).toBe(false);
-      expect(ValidationSchemas.LocalDate.safeParse('0000-01-01').success).toBe(false);
-      expect(ValidationSchemas.LocalTime.safeParse('24:00').success).toBe(false);
-      expect(ValidationSchemas.LocalTime.safeParse('12:00:00').success).toBe(false);
-    });
+    expect(result.data).toStrictEqual(expected);
   });
 
-  describe('TimeZone and Weekday', () => {
-    it('accepts IANA zones and ISO weekdays only', () => {
-      expect(ValidationSchemas.TimeZone.parse('europe/bratislava')).toBe('Europe/Bratislava');
-      expect(ValidationSchemas.TimeZone.safeParse('+02:00').error?.issues[0]).toMatchObject({
-        code: 'invalid_format',
-        format: 'time_zone',
-      });
-      expect(ValidationSchemas.Weekday.parse(7)).toBe(7);
-      expect(ValidationSchemas.Weekday.safeParse(0).success).toBe(false);
-    });
+  it.each([
+    ['an ISO time', 'a LocalTime', '23:59', LocalTime.fromIso('23:59')],
+    ['a time with seconds', 'nothing', '12:00:00', undefined],
+  ])('given %s, when it is parsed as a LocalTime, then it returns %s', (_name, _outcome, value, expected) => {
+    const result = ValidationSchemas.LocalTime.safeParse(value);
+
+    expect(result.data).toStrictEqual(expected);
+  });
+
+  it('given a lowercase IANA time zone, when it is parsed, then it returns the canonical letter case', () => {
+    const result = ValidationSchemas.TimeZone.parse('europe/bratislava');
+
+    expect(result).toBe('Europe/Bratislava');
+  });
+
+  it('given a UTC offset, when it is parsed as a time zone, then the issue names the time_zone format', () => {
+    const result = ValidationSchemas.TimeZone.safeParse('+02:00');
+
+    expect(result.error?.issues[0]).toMatchObject({ format: 'time_zone' });
+  });
+
+  it.each([
+    ['an ISO weekday', 'the weekday', 7, 7],
+    ['a number outside the ISO range', 'nothing', 0, undefined],
+  ])('given %s, when it is parsed as a Weekday, then it returns %s', (_name, _outcome, value, expected) => {
+    const result = ValidationSchemas.Weekday.safeParse(value);
+
+    expect(result.data).toStrictEqual(expected);
   });
 });

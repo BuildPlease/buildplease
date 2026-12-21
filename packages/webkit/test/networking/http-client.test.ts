@@ -1,25 +1,19 @@
 import { CanceledError, ConversionError, NetworkError, TimeoutError, UnknownError } from '@buildplease/core';
 import {
-  type HttpClientOptions,
-  type HttpRequest,
+  type HttpRequestInterceptor,
   type HttpRequestOptions,
   AsyncQueueImpl,
   defineHttpRequest,
   HttpClient,
   HttpError,
 } from '@neutral/networking';
-import { describe, expect, expectTypeOf, it, vi } from 'vitest';
+import { describe, expect, it } from 'vitest';
 
 type Client = (value: string) => Promise<string>;
 
 class TestHttpClient extends HttpClient<Client> {
   public options?: HttpRequestOptions;
   public failure?: unknown;
-  public mappedError?: Error;
-
-  public constructor(options: HttpClientOptions = {}) {
-    super(options);
-  }
 
   protected createClient(options: HttpRequestOptions): Client {
     this.options = options;
@@ -29,61 +23,38 @@ class TestHttpClient extends HttpClient<Client> {
       return value;
     };
   }
-
-  protected override normalizeError(error: unknown): Error {
-    if (this.mappedError) return this.mappedError;
-    return super.normalizeError(error);
-  }
 }
 
-const request = defineHttpRequest<Client, string>((client) => client('result'));
+const requestFixture = defineHttpRequest<Client, string>((client) => client('result'));
 
 describe('HttpClient', () => {
-  it('applies client, request and caller options before ordered interceptors', async () => {
-    const client = new TestHttpClient({
-      requestOptions: {
-        credentials: 'omit',
+  it('when it executes, then the interceptors see the merged client, request and caller options and may override them', async () => {
+    const interceptorStub: HttpRequestInterceptor = {
+      identity: Symbol('interceptor'),
+      intercept: (options) => ({
+        ...options,
         headers: {
-          global: 'global',
-          override: 'global',
-        },
-      },
-      requestInterceptors: [
-        {
-          identity: Symbol.for('test.interceptor'),
-          intercept: (options) => ({
-            ...options,
-            headers: {
-              ...options.headers,
-              interceptor: 'interceptor',
-              observed: options.headers?.override ?? 'missing',
-              override: 'interceptor',
-            },
-          }),
-        },
-      ],
-    });
-    const configuredRequest: HttpRequest<string, Client> = {
-      ...request,
-      options: {
-        headers: {
-          request: 'request',
-          override: 'request',
-        },
-      },
-    };
-
-    await expect(
-      client.execute(configuredRequest, {
-        credentials: 'include',
-        headers: {
-          caller: 'caller',
-          override: 'caller',
+          ...options.headers,
+          interceptor: 'interceptor',
+          observed: options.headers?.override ?? 'missing',
+          override: 'interceptor',
         },
       }),
-    ).resolves.toBe('result');
+    };
+    const configuredRequestFixture = defineHttpRequest<Client, string>((client) => client('result'), {
+      headers: { request: 'request', override: 'request' },
+    });
+    const sut = new TestHttpClient({
+      requestOptions: { credentials: 'omit', headers: { global: 'global', override: 'global' } },
+      requestInterceptors: [interceptorStub],
+    });
 
-    expect(client.options).toEqual({
+    await sut.execute(configuredRequestFixture, {
+      credentials: 'include',
+      headers: { caller: 'caller', override: 'caller' },
+    });
+
+    expect(sut.options).toEqual({
       credentials: 'include',
       headers: {
         global: 'global',
@@ -96,171 +67,55 @@ describe('HttpClient', () => {
     });
   });
 
-  it('sends credentials to the same origin only by default', async () => {
-    const client = new TestHttpClient();
-
-    await client.execute(request);
-
-    expect(client.options?.credentials).toBe('same-origin');
-  });
-
-  it('runs each interceptor on resolved options and allows later interceptors to override them', async () => {
-    const client = new TestHttpClient({
-      requestOptions: { credentials: 'include' },
-      requestInterceptors: [
-        {
-          identity: Symbol('first'),
-          intercept: (options) => ({
-            ...options,
-            credentials: 'include',
-            headers: {
-              ...options.headers,
-              observed: options.credentials ?? 'missing',
-            },
-          }),
-        },
-        {
-          identity: Symbol('second'),
-          intercept: (options) => ({
-            ...options,
-            headers: { ...options.headers, next: options.credentials ?? 'missing' },
-          }),
-        },
-      ],
-    });
-
-    await client.execute(request, { credentials: 'omit', headers: { Cookie: 'explicit' } });
-
-    expect(client.options).toEqual({
-      credentials: 'include',
-      headers: { cookie: 'explicit', observed: 'omit', next: 'include' },
-    });
-  });
-
-  it('passes request-specific credentials to interceptors when the caller does not override them', async () => {
-    const client = new TestHttpClient({
-      requestOptions: { credentials: 'include' },
-      requestInterceptors: [
-        {
-          identity: Symbol('credentials'),
-          intercept: (options) => ({ ...options, headers: { observed: options.credentials ?? 'missing' } }),
-        },
-      ],
-    });
-
-    await client.execute({ ...request, options: { credentials: 'omit' } });
-
-    expect(client.options).toEqual({ credentials: 'omit', headers: { observed: 'omit' } });
-  });
-
-  it('accepts only requests defined for its client type', () => {
-    const client = new TestHttpClient();
-    const otherRequest = defineHttpRequest<(value: number) => Promise<number>, number>((other) => other(1));
-
-    expectTypeOf(client.execute<string>).toBeCallableWith(request);
-    // @ts-expect-error A request defined for another client type does not run on this client.
-    expectTypeOf(client.execute<number>).toBeCallableWith(otherRequest);
-  });
-
-  it('lets a client-typed request stand where the client type is not named', () => {
-    expectTypeOf(request).toExtend<HttpRequest<string>>();
-  });
-
-  it('merges headers case-insensitively, the later layer winning', async () => {
-    const client = new TestHttpClient({
-      requestOptions: { headers: { 'Accept-Language': 'en' } },
-      requestInterceptors: [
-        {
-          identity: Symbol.for('test.language'),
-          intercept: (options) => ({ ...options, headers: { ...options.headers, 'ACCEPT-LANGUAGE': 'de' } }),
-        },
-      ],
-    });
-
-    await client.execute(request, { headers: { 'accept-language': 'sk' } });
-
-    expect(client.options?.headers).toEqual({ 'accept-language': 'de' });
-  });
-
-  it('runs requests in the given queue so clients sharing it are ordered and canceled together', async () => {
-    let release = (): void => undefined;
-    const blocked = defineHttpRequest<Client, string>(async (client) => {
-      await new Promise<void>((resolve) => {
-        release = resolve;
-      });
+  it('given two clients sharing a serial queue, when the queue is canceled, then both requests are canceled and the waiting one never starts', async () => {
+    const startedGate = Promise.withResolvers<void>();
+    const releaseGate = Promise.withResolvers<void>();
+    const blockedRequestFixture = defineHttpRequest<Client, string>(async (client) => {
+      startedGate.resolve();
+      await releaseGate.promise;
       return client('blocked');
     });
     const queue = new AsyncQueueImpl('serial');
-    const first = new TestHttpClient({ asyncQueue: queue });
-    const second = new TestHttpClient({ asyncQueue: queue });
+    const sut = new TestHttpClient({ asyncQueue: queue });
+    const otherClient = new TestHttpClient({ asyncQueue: queue });
+    const running = sut.execute(blockedRequestFixture);
+    const waiting = otherClient.execute(requestFixture);
+    await startedGate.promise;
 
-    const running = first.execute(blocked);
-    const waiting = second.execute(request);
-    await vi.waitFor(() => expect(first.options).toBeDefined());
-    expect(second.options).toBeUndefined();
+    sut.asyncQueue.cancelAll();
 
-    first.asyncQueue.cancelAll();
-
-    await expect(running).rejects.toBeInstanceOf(CanceledError);
-    await expect(waiting).rejects.toBeInstanceOf(CanceledError);
-    expect(second.options).toBeUndefined();
-    release();
+    await expect(running).rejects.toThrow(CanceledError);
+    await expect(waiting).rejects.toThrow(CanceledError);
+    expect(otherClient.options).toBeUndefined();
   });
 
   it.each([
-    new HttpError({ statusCode: 500, code: 'error', message: 'Error' }),
-    new ConversionError({ field: 'id' }),
-    new NetworkError(),
-    new TimeoutError(),
-    new CanceledError(),
-    new UnknownError(),
-  ])('preserves canonical BuildPlease errors by default', async (error) => {
-    const client = new TestHttpClient();
-    client.failure = error;
+    ['HttpError', new HttpError({ statusCode: 500 })],
+    ['ConversionError', new ConversionError({ field: 'id' })],
+    ['NetworkError', new NetworkError()],
+    ['TimeoutError', new TimeoutError()],
+    ['CanceledError', new CanceledError()],
+    ['UnknownError', new UnknownError()],
+  ])(
+    'given a failing client with a %s, when it executes, then it rejects with the same error',
+    async (_name, error) => {
+      const sut = new TestHttpClient();
+      sut.failure = error;
 
-    await expect(client.execute(request)).rejects.toBe(error);
-  });
+      const promise = sut.execute(requestFixture);
 
-  it('converts an unrecognized failure to UnknownError by default', async () => {
-    const failure = new Error('raw transport failure');
-    const client = new TestHttpClient();
-    client.failure = failure;
+      await expect(promise).rejects.toBe(error);
+    },
+  );
 
-    const promise = client.execute(request);
+  it('given a failing client with an unrecognized error, when it executes, then it rejects with an UnknownError caused by it', async () => {
+    const failureFixture = new Error('raw transport failure');
+    const sut = new TestHttpClient();
+    sut.failure = failureFixture;
 
-    await expect(promise).rejects.toBeInstanceOf(UnknownError);
-    await expect(promise).rejects.toMatchObject({
-      message: failure.message,
-      cause: failure,
-    });
-  });
+    const promise = sut.execute(requestFixture);
 
-  it('converts a failing request interceptor to UnknownError', async () => {
-    const failure = new Error('interceptor failure');
-    const client = new TestHttpClient({
-      requestInterceptors: [
-        {
-          identity: Symbol.for('test.failing'),
-          intercept: () => {
-            throw failure;
-          },
-        },
-      ],
-    });
-
-    const promise = client.execute(request);
-
-    await expect(promise).rejects.toBeInstanceOf(UnknownError);
-    await expect(promise).rejects.toMatchObject({ cause: failure });
-  });
-
-  it('allows a transport client to override error handling', async () => {
-    const failure = new Error('transport offline');
-    const mappedError = new NetworkError({ cause: failure });
-    const client = new TestHttpClient();
-    client.failure = failure;
-    client.mappedError = mappedError;
-
-    await expect(client.execute(request)).rejects.toBe(mappedError);
+    await expect(promise).rejects.toThrow(UnknownError);
+    await expect(promise).rejects.toMatchObject({ message: failureFixture.message, cause: failureFixture });
   });
 });

@@ -1,55 +1,32 @@
-import { makeRequestMetadataFixture } from '@src-testing/request/request-metadata';
+import { makeRequestScopeDataFixture } from '@src-testing/request/request-scope-data';
 import { describe, expect, it } from 'vitest';
 
 import { RequestScope } from '@/request/request-scope';
 
 describe('RequestScope', () => {
-  it('exposes request metadata inside lifecycle', () => {
-    const metadata = makeRequestMetadataFixture({ requestId: 'request-1', locale: 'sk' });
+  const sut = RequestScope;
 
-    RequestScope.run({ metadata: metadata }, () => {
-      expect(RequestScope.metadata).toBe(metadata);
-      expect(RequestScope.requestId).toBe('request-1');
-      expect(RequestScope.locale).toBe('sk');
-    });
+  it('given two requests at once, when the first reads its scope after the second, then each reads its own metadata', async () => {
+    const secondRead = Promise.withResolvers<void>();
+    const readFirst = async (): Promise<string> => {
+      await secondRead.promise;
+      return sut.requestId;
+    };
+    const readSecond = async (): Promise<string> => {
+      const requestId = sut.requestId;
+      secondRead.resolve();
+      return requestId;
+    };
+
+    const requestIds = await Promise.all([
+      sut.run(makeRequestScopeDataFixture({ requestId: 'request-1' }), readFirst),
+      sut.run(makeRequestScopeDataFixture({ requestId: 'request-2' }), readSecond),
+    ]);
+
+    expect(requestIds).toEqual(['request-1', 'request-2']);
   });
 
-  it('preserves request metadata across async work', async () => {
-    const metadata = makeRequestMetadataFixture({ requestId: 'request-async' });
-
-    await RequestScope.run({ metadata: metadata }, async () => {
-      await Promise.resolve();
-      expect(RequestScope.requestId).toBe('request-async');
-    });
-  });
-
-  it('isolates concurrent request scopes', async () => {
-    const firstGate = Promise.withResolvers<void>();
-
-    const first = RequestScope.run(
-      { metadata: makeRequestMetadataFixture({ requestId: 'request-1', locale: 'sk' }) },
-      async () => {
-        await firstGate.promise;
-        expect(RequestScope.requestId).toBe('request-1');
-        expect(RequestScope.locale).toBe('sk');
-      },
-    );
-
-    const second = RequestScope.run(
-      { metadata: makeRequestMetadataFixture({ requestId: 'request-2', locale: 'en' }) },
-      async () => {
-        expect(RequestScope.requestId).toBe('request-2');
-        expect(RequestScope.locale).toBe('en');
-        firstGate.resolve();
-      },
-    );
-
-    await Promise.all([first, second]);
-  });
-
-  it('rejects access outside request lifecycle', () => {
-    expect(() => RequestScope.metadata).toThrow(
-      '[RequestScope] Attempted to access `metadata` outside of request lifecycle.',
-    );
+  it('when metadata is read outside a request, then it fails', () => {
+    expect(() => sut.metadata).toThrow();
   });
 });

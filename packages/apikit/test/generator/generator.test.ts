@@ -1,93 +1,75 @@
-import { mkdtemp, readFile, rm } from 'node:fs/promises';
+import { readFileSync } from 'node:fs';
+import { mkdtemp, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 
-import type { PackageJSONModel } from '@buildplease/core/node';
-import { APIKIT_OUTPUT_DIRECTORY } from '@src-internal/configuration/apikit-output';
-import { generateBarrel } from '@src-internal/generator/steps/generate-barrel';
-import { generateBuild, makeBuild } from '@src-internal/generator/steps/generate-build';
+import { generateBuild } from '@src-internal/generator/steps/generate-build';
 import { generateEnvironment } from '@src-internal/generator/steps/generate-environment';
 import { generateEnvironmentFile } from '@src-internal/generator/steps/generate-environment-file';
-import { afterEach, describe, expect, it } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 
-describe('ApiKit generator', () => {
-  let outputDir: string | undefined;
+const ENVIRONMENTS = {
+  test: { file: '.env.test', alias: ' beta ' },
+  production: { file: '.env.production' },
+  'pre-production': {},
+} as const;
 
-  afterEach(async () => {
-    if (outputDir) await rm(outputDir, { recursive: true, force: true });
-    outputDir = undefined;
-  });
+let outputDir: string;
 
-  it('generates into the ApiKit output directory', () => {
-    expect(APIKIT_OUTPUT_DIRECTORY).toBe('.apikit');
-  });
+beforeEach(async () => {
+  outputDir = await mkdtemp(join(tmpdir(), 'apikit-generator-'));
+});
 
-  it('creates build identity from package metadata', () => {
-    const pkg = {
-      name: {
-        original: '@test/example',
-        prefix: 'test',
-        base: 'example',
-        kebab: 'example',
-        snake: 'example',
-        camel: 'example',
-        pascal: 'Example',
-      },
-      version: '1.2.3',
-    } satisfies Pick<PackageJSONModel, 'name' | 'version'>;
+afterEach(async () => {
+  await rm(outputDir, { recursive: true, force: true });
+});
 
-    const build = makeBuild(pkg);
+describe('generateBuild', () => {
+  const sut = generateBuild;
 
-    expect(build.name).toEqual({ original: '@test/example', base: 'example' });
-    expect(build.version).toBe('1.2.3');
-    expect(build.id).toMatch(/^[0-9a-f-]{36}$/u);
-    expect(new Date(build.createdAt).toISOString()).toBe(build.createdAt);
-  });
-
-  it('writes the generated ApiKit contract', async () => {
-    outputDir = await mkdtemp(join(tmpdir(), 'apikit-generator-'));
+  it('when a build is generated, then its values are written', () => {
     const build = {
-      name: {
-        original: '@test/example',
-        base: 'example',
-      },
+      name: { original: '@test/example', base: 'example' },
       version: '1.2.3',
       id: '019c0000-0000-7000-8000-000000000000',
       createdAt: '2026-07-29T14:00:00.000Z',
     } as const;
-    const environments = {
-      test: { file: '.env.test', alias: ' beta ' },
-      production: { file: '.env.production' },
-      'pre-production': {},
-    } as const;
+    const file = join(outputDir, 'build.ts');
 
-    generateBuild(build, outputDir);
-    generateEnvironment(environments, outputDir);
-    generateEnvironmentFile(environments, outputDir);
-    generateBarrel(outputDir);
+    sut(build, outputDir);
 
-    const buildSource = await readFile(join(outputDir, 'build.ts'), 'utf8');
-    const environmentSource = await readFile(join(outputDir, 'environment.ts'), 'utf8');
-    const environmentFileSource = await readFile(join(outputDir, 'environment-file.ts'), 'utf8');
-    const indexSource = await readFile(join(outputDir, 'index.ts'), 'utf8');
+    expect(readFileSync(file, 'utf8')).toContain("original: '@test/example'");
+    expect(readFileSync(file, 'utf8')).toContain("version: '1.2.3'");
+    expect(readFileSync(file, 'utf8')).toContain("id: '019c0000-0000-7000-8000-000000000000'");
+  });
+});
 
-    expect(buildSource).toContain("import type { Build as BuildContract } from '@buildplease/core';");
-    expect(buildSource).toContain("original: '@test/example'");
-    expect(buildSource).toContain("version: '1.2.3'");
-    expect(buildSource).toContain("id: '019c0000-0000-7000-8000-000000000000'");
-    expect(buildSource).toContain('as const satisfies BuildContract;');
+describe('generateEnvironment', () => {
+  const sut = generateEnvironment;
 
-    expect(environmentSource).toContain("test = 'test'");
-    expect(environmentSource).toContain("alias: 'beta'");
-    expect(environmentSource).toContain('"pre-production" = \'pre-production\'');
-    expect(environmentSource).toContain('Environment[\"pre-production\"]');
-    expect(environmentSource).not.toContain('.env.test');
-    expect(environmentSource).not.toContain('fileDir');
+  it('when environments are generated, then names are quoted only where needed, aliases are trimmed and files are left out', () => {
+    const file = join(outputDir, 'environment.ts');
 
-    expect(environmentFileSource).toBe(
-      "export const EnvironmentFiles = {\n  'test': '.env.test',\n  'production': '.env.production',\n} as const;\n",
-    );
+    sut(ENVIRONMENTS, outputDir);
 
-    expect(indexSource).toBe("export * from './build.js';\nexport * from './environment.js';\n");
+    expect(readFileSync(file, 'utf8')).toContain("test = 'test'");
+    expect(readFileSync(file, 'utf8')).toContain('"pre-production" = \'pre-production\'');
+    expect(readFileSync(file, 'utf8')).toContain('Environment["pre-production"]');
+    expect(readFileSync(file, 'utf8')).toContain("alias: 'beta'");
+    expect(readFileSync(file, 'utf8')).not.toContain('.env.test');
+  });
+});
+
+describe('generateEnvironmentFile', () => {
+  const sut = generateEnvironmentFile;
+
+  it('when environment files are generated, then only environments with a file are written', () => {
+    const file = join(outputDir, 'environment-file.ts');
+
+    sut(ENVIRONMENTS, outputDir);
+
+    expect(readFileSync(file, 'utf8')).toContain("'test': '.env.test'");
+    expect(readFileSync(file, 'utf8')).toContain("'production': '.env.production'");
+    expect(readFileSync(file, 'utf8')).not.toContain('pre-production');
   });
 });

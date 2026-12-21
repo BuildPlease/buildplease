@@ -7,9 +7,11 @@ import { resetNuxtKit, setNuxtKit } from '#test/mocks/internal-runtime';
 import { resetNuxtApp, setNuxtApp } from '#test/mocks/nuxt-app';
 
 const GENERIC_ERROR_KEY = 'nuxtkit.error.generic';
-const GENERIC_ERROR_MESSAGE = 'Something went wrong.';
+const GENERIC_MESSAGE_FALLBACK = 'Try again later.';
 
 describe('useErrorHandler', () => {
+  const sut = useErrorHandler;
+
   beforeEach(() => {
     resetNuxtApp();
     resetNuxtKit();
@@ -17,7 +19,7 @@ describe('useErrorHandler', () => {
     setNuxtApp({
       $i18n: {
         te: () => true,
-        t: (key) => (key === GENERIC_ERROR_KEY ? GENERIC_ERROR_MESSAGE : key),
+        t: (key) => key,
       },
     });
 
@@ -28,41 +30,45 @@ describe('useErrorHandler', () => {
       config: {
         errors: {
           genericErrorKey: GENERIC_ERROR_KEY,
-          genericMessageFallback: 'Try again later.',
+          genericMessageFallback: GENERIC_MESSAGE_FALLBACK,
         },
       },
     });
   });
 
-  it('returns a remote HTTP message when one is available', () => {
+  it('when an HTTP error has a message, then that message is returned', () => {
     const error = new HttpError({
       statusCode: 403,
       code: 'account_blocked',
       message: 'Account is blocked.',
     });
 
-    expect(useErrorHandler(error)).toBe('Account is blocked.');
+    const message = sut(error);
+
+    expect(message).toBe('Account is blocked.');
   });
 
-  it('uses the generic error text for an HTTP error without a message', () => {
-    expect(useErrorHandler(new HttpError({ statusCode: 502 }))).toBe(GENERIC_ERROR_MESSAGE);
+  it.each([
+    ['an HTTP error without a message', new HttpError({ statusCode: 502 })],
+    ['an HTTP error with a blank message', new HttpError({ statusCode: 500, message: '   ' })],
+    ['a non-HTTP error', new Error('Technical error')],
+  ])('when %s is handled, then the generic error text is returned', (_name, error) => {
+    const message = sut(error);
+
+    expect(message).toBe(GENERIC_ERROR_KEY);
   });
 
-  it('uses the generic error text for an HTTP error with a blank message', () => {
-    expect(useErrorHandler(new HttpError({ statusCode: 500, message: '   ' }))).toBe(GENERIC_ERROR_MESSAGE);
-  });
-
-  it('uses the generic error text for non-HTTP errors', () => {
-    expect(useErrorHandler(new Error('Technical error'))).toBe(GENERIC_ERROR_MESSAGE);
-  });
-
-  it('uses the configured fallback when the generic translation is missing', () => {
+  it('given the generic error text is missing, when an error is handled, then the configured fallback is returned', () => {
     resetNuxtApp();
 
-    expect(useErrorHandler(new Error('Technical error'))).toBe('Try again later.');
+    const message = sut(new Error('Technical error'));
+
+    expect(message).toBe(GENERIC_MESSAGE_FALLBACK);
   });
 
-  it('suppresses canceled errors', () => {
-    expect(useErrorHandler(new CanceledError())).toBeNull();
+  it('when a canceled error is handled, then no message is returned', () => {
+    const message = sut(new CanceledError());
+
+    expect(message).toBeNull();
   });
 });

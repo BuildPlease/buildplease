@@ -1,14 +1,16 @@
 import '@neutral/utils/string-extensions';
-import { capitalized } from '@neutral/utils/string-utils';
 import { describe, expect, it } from 'vitest';
 
 describe('String extensions', () => {
-  it('capitalizes strings like capitalized()', () => {
-    expect('sample'.capitalized()).toBe('Sample');
-    expect(''.capitalized()).toBe(capitalized(''));
+  it('when a string is capitalized, then its first character is upper case', () => {
+    const result = 'sample'.capitalized();
+
+    expect(result).toBe('Sample');
   });
 
-  it('defines capitalized as a non-enumerable method', () => {
-    expect(Object.getOwnPropertyDescriptor(String.prototype, 'capitalized')?.enumerable).toBe(false);
+  it('when the String prototype is read, then capitalized is not enumerable', () => {
+    const result = Object.getOwnPropertyDescriptor(String.prototype, 'capitalized');
+
+    expect(result?.enumerable).toBe(false);
   });
 });

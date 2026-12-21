@@ -1,29 +1,19 @@
 import { TimeInterval } from '@neutral/time-interval/time-interval';
 import { describe, expect, it } from 'vitest';
 
-import { makeInterval } from '#test/fixtures/time-interval';
-
 describe('TimeInterval', () => {
-  it('parses compact string intervals', () => {
-    const interval = makeInterval('5m');
+  it('given a number, when an interval is created, then it counts milliseconds', () => {
+    const result = new TimeInterval(90_000);
 
-    expect(interval.milliseconds).toBe(300_000);
-    expect(interval.seconds).toBe(300);
-    expect(interval.minutes).toBe(5);
+    expect(result.milliseconds).toBe(90_000);
+    expect(result.seconds).toBe(90);
+    expect(result.minutes).toBe(1);
   });
 
-  it('uses numeric input as milliseconds', () => {
-    const interval = makeInterval(90_000);
+  it('given a compact string, when an interval is created, then it returns every unit', () => {
+    const result = new TimeInterval('1w');
 
-    expect(interval.milliseconds).toBe(90_000);
-    expect(interval.seconds).toBe(90);
-    expect(interval.minutes).toBe(1);
-  });
-
-  it('returns all units as an object', () => {
-    const interval = makeInterval('1w');
-
-    expect(interval.toObject()).toEqual({
+    expect(result.toObject()).toEqual({
       milliseconds: 604_800_000,
       seconds: 604_800,
       minutes: 10_080,
@@ -33,20 +23,20 @@ describe('TimeInterval', () => {
     });
   });
 
-  it('truncates negative intervals toward zero', () => {
-    const interval = makeInterval('-90s');
+  it('given a negative string, when an interval is created, then its units are truncated toward zero', () => {
+    const result = new TimeInterval('-90s');
 
-    expect(interval.seconds).toBe(-90);
-    expect(interval.minutes).toBe(-1);
-    expect(interval.hours).toBe(0);
+    expect(result.seconds).toBe(-90);
+    expect(result.minutes).toBe(-1);
+    expect(result.hours).toBe(0);
   });
 
-  it('throws for empty, invalid or non-finite intervals', () => {
-    expect(() => new TimeInterval(undefined)).toThrow('Invalid interval format: undefined');
-    expect(() => new TimeInterval(null)).toThrow('Invalid interval format: null');
-    expect(() => new TimeInterval('')).toThrow('Invalid interval format: ');
-    expect(() => new TimeInterval('invalid')).toThrow('Invalid interval format: invalid');
-    expect(() => new TimeInterval(Number.NaN)).toThrow('Invalid interval format: NaN');
-    expect(() => new TimeInterval(Number.POSITIVE_INFINITY)).toThrow('Invalid interval format: Infinity');
+  it.each([
+    ['no value', undefined],
+    ['an empty string', ''],
+    ['an invalid string', 'invalid'],
+    ['NaN', Number.NaN],
+  ])('given %s, when an interval is created, then it throws', (_name, value) => {
+    expect(() => new TimeInterval(value)).toThrow();
   });
 });

@@ -1,13 +1,7 @@
-import { Coordinates, MultiPolygon, Point, Polygon } from '@neutral/geojson/geojson';
-import { MultiPolygonGeometrySchema, PolygonGeometrySchema } from '@neutral/geojson/geojson-schemas';
+import { type BBox, Coordinates, isLinearRing, Point, Polygon } from '@neutral/geojson/geojson';
+import { PolygonGeometrySchema } from '@neutral/geojson/geojson-schemas';
 import { describe, expect, it } from 'vitest';
 
-const closedRing: [number, number][] = [
-  [0, 0],
-  [1, 0],
-  [1, 1],
-  [0, 0],
-];
 const openRing: [number, number][] = [
   [0, 0],
   [1, 0],
@@ -15,34 +9,71 @@ const openRing: [number, number][] = [
   [0, 1],
 ];
 
-function makeRing(positions: [number, number][]): Coordinates[] {
-  return positions.map((position) => new Coordinates(position));
-}
-
 describe('GeoJSON', () => {
-  it('rejects NaN coordinates', () => {
-    expect(() => new Coordinates([Number.NaN, 0])).toThrow('Longitude must be between -180 and 180.');
-    expect(() => new Coordinates([0, Number.NaN])).toThrow('Latitude must be between -90 and 90.');
+  // MARK: - Coordinates
+
+  it.each<[string, [number, number]]>([
+    ['longitude', [Number.NaN, 0]],
+    ['latitude', [0, Number.NaN]],
+  ])('given a NaN %s, when coordinates are created, then it throws', (_name, position) => {
+    expect(() => new Coordinates(position)).toThrow();
   });
 
-  it('serializes coordinates and optional bounding boxes as plain JSON', () => {
-    const point = new Point(new Coordinates([1, 2]), [0, 0, 3, 3]);
+  // MARK: - Point
 
-    expect(point.toJSON()).toEqual({ type: 'Point', coordinates: [1, 2], bbox: [0, 0, 3, 3] });
-    expect(new Point(new Coordinates([1, 2])).toJSON()).toEqual({ type: 'Point', coordinates: [1, 2] });
+  it.each<[string, BBox | undefined, object]>([
+    ['a bounding box', [0, 0, 3, 3], { type: 'Point', coordinates: [1, 2], bbox: [0, 0, 3, 3] }],
+    ['no bounding box', undefined, { type: 'Point', coordinates: [1, 2] }],
+  ])('given %s, when a Point is serialized, then it is plain JSON', (_name, bbox, expected) => {
+    const sut = new Point(new Coordinates([1, 2]), bbox);
+
+    const result = sut.toJSON();
+
+    expect(result).toStrictEqual(expected);
   });
 
-  it('accepts closed linear rings only', () => {
-    expect(new Polygon([makeRing(closedRing)]).coordinates).toHaveLength(1);
-    expect(() => new Polygon([makeRing(openRing)])).toThrow('Polygon rings must be closed linear rings.');
-    expect(() => new MultiPolygon([[makeRing(openRing)]])).toThrow('MultiPolygon rings must be closed linear rings.');
-    expect(PolygonGeometrySchema.safeParse({ type: 'Polygon', coordinates: [closedRing] }).success).toBe(true);
-    expect(PolygonGeometrySchema.safeParse({ type: 'Polygon', coordinates: [openRing] }).success).toBe(false);
-    expect(PolygonGeometrySchema.safeParse({ type: 'Polygon', coordinates: [closedRing.slice(1)] }).success).toBe(
+  // MARK: - Linear ring
+
+  it.each<[string, boolean, [number, number][]]>([
+    [
+      'a closed ring',
+      true,
+      [
+        [0, 0],
+        [1, 0],
+        [1, 1],
+        [0, 0],
+      ],
+    ],
+    ['an open ring', false, openRing],
+    [
+      'a closed ring of three positions',
       false,
-    );
-    expect(MultiPolygonGeometrySchema.safeParse({ type: 'MultiPolygon', coordinates: [[openRing]] }).success).toBe(
-      false,
-    );
+      [
+        [0, 0],
+        [1, 1],
+        [0, 0],
+      ],
+    ],
+  ])('given %s, when it is checked as a linear ring, then it returns %s', (_name, expected, positions) => {
+    const ring = positions.map((position) => new Coordinates(position));
+
+    const result = isLinearRing(ring);
+
+    expect(result).toBe(expected);
+  });
+
+  it('given an open ring, when a Polygon is created, then it throws', () => {
+    const ring = openRing.map((position) => new Coordinates(position));
+
+    expect(() => new Polygon([ring])).toThrow();
+  });
+
+  it('given an open ring, when a Polygon geometry is parsed, then it fails', () => {
+    const input = { type: 'Polygon', coordinates: [openRing] };
+
+    const result = PolygonGeometrySchema.safeParse(input);
+
+    expect(result.success).toBe(false);
   });
 });

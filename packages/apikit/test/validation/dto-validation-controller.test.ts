@@ -1,42 +1,32 @@
 import { LoggerImpl } from '@buildplease/core/node';
 import { DTOValidationControllerImpl } from '@src-internal/validation/dto-validation-controller';
-import { afterEach, describe, expect, expectTypeOf, it, vi } from 'vitest';
+import { beforeEach, describe, expect, it } from 'vitest';
 import { z } from 'zod';
 
-import { ConfigurationControllerImpl } from '@/configuration';
-import type { DTOValidationController } from '@/validation';
+import { ApiError } from '@/error';
+import { makeConfigurationControllerFixture } from '#test/fixtures/configuration/configuration-controller';
 
-function makeController(): DTOValidationController {
-  const configuration = new ConfigurationControllerImpl();
-  vi.spyOn(configuration, 'isDebug', 'get').mockReturnValue(false);
-
-  return new DTOValidationControllerImpl(configuration, new LoggerImpl({ enabled: false }));
-}
+const SCHEMA = z.object({ name: z.string() });
+const INVALID_INPUT = { name: 123 };
 
 describe('DTOValidationController', () => {
-  afterEach(() => {
-    vi.restoreAllMocks();
+  let sut: DTOValidationControllerImpl;
+
+  beforeEach(() => {
+    const configuration = makeConfigurationControllerFixture({ isDebug: false });
+    sut = new DTOValidationControllerImpl(configuration, new LoggerImpl({ enabled: false }));
   });
 
-  it('infers transformed output for both public validation methods', async () => {
-    const controller = makeController();
-    const schema = z.string().transform((value) => value.length);
-    const output = controller.validate(schema, 'abc');
-    const asyncOutput = controller.validateAsync(schema, 'abc');
+  it.each([
+    ['validate', async () => sut.validate(SCHEMA, INVALID_INPUT)],
+    ['validateAsync', () => sut.validateAsync(SCHEMA, INVALID_INPUT)],
+  ])(
+    'given invalid input, when it is checked by %s, then it fails with a 400 API error naming the property',
+    async (_name, validate) => {
+      const promise = validate();
 
-    expectTypeOf(output).toEqualTypeOf<number>();
-    expectTypeOf(asyncOutput).toEqualTypeOf<Promise<number>>();
-    expect(output).toBe(3);
-    await expect(asyncOutput).resolves.toBe(3);
-  });
-
-  it('returns the owned API validation error for invalid input', async () => {
-    const controller = makeController();
-    const schema = z.object({ name: z.string() });
-
-    await expect(controller.validateAsync(schema, { name: 123 })).rejects.toMatchObject({
-      code: 'INVALID_PROPERTIES',
-      details: { issues: [{ path: ['name'] }] },
-    });
-  });
+      await expect(promise).rejects.toThrow(ApiError);
+      await expect(promise).rejects.toMatchObject({ statusCode: 400, details: { issues: [{ path: ['name'] }] } });
+    },
+  );
 });

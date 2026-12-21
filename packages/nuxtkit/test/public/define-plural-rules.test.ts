@@ -1,51 +1,63 @@
 import { describe, expect, it } from 'vitest';
-import { createI18n } from 'vue-i18n';
 
 import { definePluralRules } from '@/src/public/define-plural-rules';
 
-function setup(locale: string, message: string) {
-  const i18n = createI18n({
-    legacy: false,
-    locale: locale,
-    pluralRules: definePluralRules([locale]),
-    messages: { [locale]: { item: message } },
-  });
-
-  return (count: number) => i18n.global.t('item', count);
-}
-
 describe('definePluralRules', () => {
-  it('picks the form of the CLDR category, regions included', () => {
-    const slovak = setup('sk', '{n} položka | {n} položky | {n} položiek');
-    const russian = setup('ru', '{n} яблоко | {n} яблока | {n} яблок');
-    const english = setup('en-GB', '{n} item | {n} items');
+  const sut = definePluralRules;
 
-    expect([1, 3, 5, 0].map(slovak)).toEqual(['1 položka', '3 položky', '5 položiek', '0 položiek']);
-    expect([21, 22, 25].map(russian)).toEqual(['21 яблоко', '22 яблока', '25 яблок']);
-    expect([1, 2].map(english)).toEqual(['1 item', '2 items']);
+  it.each([
+    ['sk', 3, 1, 0],
+    ['sk', 3, 3, 1],
+    ['sk', 3, 5, 2],
+    ['sk', 3, 0, 2],
+    ['ru', 3, 21, 0],
+    ['ru', 3, 22, 1],
+    ['ru', 3, 25, 2],
+    ['en-GB', 2, 1, 0],
+    ['en-GB', 2, 2, 1],
+  ])('given %s with %s forms, when %s is chosen, then form %s is used', (locale, forms, count, expected) => {
+    const index = sut([locale])[locale]?.(count, forms);
+
+    expect(index).toBe(expected);
   });
 
-  it('uses one extra first form for zero', () => {
-    const english = setup('en', 'no items | one item | {n} items');
-    const slovak = setup('sk', 'žiadna položka | {n} položka | {n} položky | {n} položiek');
-    const russian = setup('ru', 'нет яблок | {n} яблоко | {n} яблока | {n} яблок');
-    const french = setup('fr', 'aucun élément | {n} élément | {n} éléments');
+  it.each([
+    ['en', 3, 0, 0],
+    ['en', 3, 1, 1],
+    ['en', 3, 5, 2],
+    ['sk', 4, 0, 0],
+    ['sk', 4, 1, 1],
+    ['sk', 4, 3, 2],
+    ['sk', 4, 5, 3],
+    ['ru', 4, 0, 0],
+    ['ru', 4, 1, 1],
+    ['ru', 4, 3, 2],
+    ['ru', 4, 5, 3],
+    ['fr', 3, 0, 0],
+    ['fr', 3, 1, 1],
+    ['fr', 3, 2, 2],
+  ])(
+    'given %s with a zero form among %s forms, when %s is chosen, then form %s is used',
+    (locale, forms, count, expected) => {
+      const index = sut([locale])[locale]?.(count, forms);
 
-    expect([0, 1, 5].map(english)).toEqual(['no items', 'one item', '5 items']);
-    expect([0, 1, 3, 5].map(slovak)).toEqual(['žiadna položka', '1 položka', '3 položky', '5 položiek']);
-    expect([0, 1, 3, 5].map(russian)).toEqual(['нет яблок', '1 яблоко', '3 яблока', '5 яблок']);
-    expect([0, 1, 2].map(french)).toEqual(['aucun élément', '1 élément', '2 éléments']);
-  });
+      expect(index).toBe(expected);
+    },
+  );
 
-  it('uses the last form for fractions and round millions', () => {
-    const slovak = setup('sk', '{n} položka | {n} položky | {n} položiek');
-    const french = setup('fr', '{n} élément | {n} éléments');
+  it.each([
+    ['sk', 3, 1.5, 2],
+    ['fr', 2, 1_000_000, 1],
+  ])(
+    'given %s with %s forms, when %s has no form of its category, then the last form %s is used',
+    (locale, forms, count, expected) => {
+      const index = sut([locale])[locale]?.(count, forms);
 
-    expect(slovak(1.5)).toBe('1.5 položiek');
-    expect(french(1_000_000)).toBe('1000000 éléments');
-  });
+      expect(index).toBe(expected);
+    },
+  );
 
-  it('rejects an invalid locale code', () => {
-    expect(() => definePluralRules(['en GB'])).toThrow('Invalid locale: en GB');
+  it('when a locale code is invalid, then it fails', () => {
+    expect(() => sut(['en GB'])).toThrow();
   });
 });

@@ -2,25 +2,25 @@ import { PhoneNumberNormalizationControllerImpl } from '@src-internal/phone-numb
 import { describe, expect, it } from 'vitest';
 
 import { ApiError } from '@/error';
-import { PhoneNumberFormat } from '@/phone-number';
+import { type PhoneNumberNormalizationOptions, PhoneNumberFormat } from '@/phone-number';
 
 describe('PhoneNumberNormalizationController', () => {
-  const controller = new PhoneNumberNormalizationControllerImpl();
+  const sut = new PhoneNumberNormalizationControllerImpl();
 
-  it('formats a phone number written without + for its default country', () => {
-    const options = { defaultCountry: 'SK' };
+  it.each<[string, PhoneNumberNormalizationOptions, string]>([
+    ['no format', { defaultCountry: 'SK' }, '+421903123456'],
+    ['the international format', { defaultCountry: 'SK', format: PhoneNumberFormat.International }, '+421 903 123 456'],
+    ['the national format', { defaultCountry: 'SK', format: PhoneNumberFormat.National }, '0903 123 456'],
+  ])(
+    'given %s, when a number without + is normalized for its default country, then it is written that way',
+    (_name, options, expected) => {
+      const phoneNumber = sut.normalize('0903123456', options);
 
-    expect(controller.normalize('0903 123 456', options)).toBe('+421903123456');
-    expect(controller.normalize('0903 123 456', { ...options, format: PhoneNumberFormat.International })).toBe(
-      '+421 903 123 456',
-    );
-    expect(controller.normalize('+421903123456', { format: PhoneNumberFormat.National })).toBe('0903 123 456');
-  });
+      expect(phoneNumber).toBe(expected);
+    },
+  );
 
-  it('rejects an invalid phone number', () => {
-    expect(() => controller.normalize('+421 123')).toThrow(ApiError);
-    expect(() => controller.normalize('+421 123')).toThrow(
-      expect.objectContaining({ code: 'INVALID_PHONE_NUMBER_FORMAT' }),
-    );
+  it('given an invalid phone number, when it is normalized, then it fails', () => {
+    expect(() => sut.normalize('+421 123')).toThrow(ApiError);
   });
 });

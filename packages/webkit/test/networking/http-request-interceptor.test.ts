@@ -3,48 +3,38 @@ import { HttpRequestInterceptorPipeline } from '@internal/neutral/networking/htt
 import type { HttpRequestInterceptor, HttpRequestOptions } from '@neutral/networking';
 import { describe, expect, it } from 'vitest';
 
-class TestInterceptor implements HttpRequestInterceptor {
+class TraceInterceptorStub implements HttpRequestInterceptor {
   public constructor(
     public readonly identity: Identity,
-    private readonly header: string,
+    private readonly name: string,
   ) {}
 
   public intercept(options: HttpRequestOptions): HttpRequestOptions {
-    return {
-      ...options,
-      headers: {
-        ...options.headers,
-        [this.header]: this.header,
-      },
-    };
+    return { ...options, headers: { trace: `${options.headers?.trace ?? ''} > ${this.name}` } };
   }
 }
 
 describe('HttpRequestInterceptorPipeline', () => {
-  it('applies interceptors in registration order', async () => {
-    const pipeline = new HttpRequestInterceptorPipeline([
-      new TestInterceptor(Symbol.for('test.first'), 'first'),
-      new TestInterceptor(Symbol.for('test.second'), 'second'),
+  it('given two interceptors, when it intercepts, then each receives what the previous one returned', async () => {
+    const sut = new HttpRequestInterceptorPipeline([
+      new TraceInterceptorStub(Symbol('first'), 'first'),
+      new TraceInterceptorStub(Symbol('second'), 'second'),
     ]);
 
-    await expect(pipeline.intercept({ credentials: 'include', headers: {} })).resolves.toEqual({
-      credentials: 'include',
-      headers: {
-        first: 'first',
-        second: 'second',
-      },
-    });
+    const result = await sut.intercept({ headers: { trace: 'request' } });
+
+    expect(result.headers).toEqual({ trace: 'request > first > second' });
   });
 
-  it('ignores duplicate identities', async () => {
-    const identity = Symbol.for('test.duplicate');
-    const pipeline = new HttpRequestInterceptorPipeline([
-      new TestInterceptor(identity, 'first'),
-      new TestInterceptor(identity, 'duplicate'),
+  it('given two interceptors with one identity, when it intercepts, then only the first runs', async () => {
+    const identity = Symbol('duplicate');
+    const sut = new HttpRequestInterceptorPipeline([
+      new TraceInterceptorStub(identity, 'first'),
+      new TraceInterceptorStub(identity, 'duplicate'),
     ]);
 
-    const result = await pipeline.intercept({ credentials: 'include', headers: {} });
+    const result = await sut.intercept({ headers: { trace: 'request' } });
 
-    expect(result.headers).toEqual({ first: 'first' });
+    expect(result.headers).toEqual({ trace: 'request > first' });
   });
 });

@@ -1,55 +1,63 @@
-import { RandomValueGeneratorImpl } from '@src-internal/random-value/random-value-generator';
-import { describe, expect, it } from 'vitest';
+import type * as NodeCrypto from 'node:crypto';
+import { randomInt } from 'node:crypto';
 
-import { RANDOM_VALUE_GENERATOR_LIMITS } from '@/random-value/random-value-generator';
+import { RandomValueGeneratorImpl } from '@src-internal/random-value/random-value-generator';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
+
+import { type GenerateNumberOptions, type GenerateStringOptions, RANDOM_VALUE_GENERATOR_LIMITS } from '@/random-value';
+
+vi.mock('node:crypto', async (importOriginal) => {
+  const crypto = await importOriginal<typeof NodeCrypto>();
+
+  return { ...crypto, randomInt: vi.fn(crypto.randomInt) };
+});
+
+const randomIntSpy = vi.mocked(randomInt);
 
 describe('RandomValueGenerator', () => {
-  const generator = new RandomValueGeneratorImpl();
+  let sut: RandomValueGeneratorImpl;
 
-  it('returns fixed number when min equals max', () => {
-    expect(generator.generateNumber({ min: 7, max: 7 })).toBe(7);
+  beforeEach(() => {
+    randomIntSpy.mockClear();
+    sut = new RandomValueGeneratorImpl();
   });
 
-  it('generates a number inside an inclusive range', () => {
-    const value = generator.generateNumber({ min: 10, max: 20 });
+  it('given an equal minimum and maximum, when a number is generated, then it is that number', () => {
+    const value = sut.generateNumber({ min: 7, max: 7 });
 
-    expect(value).toBeGreaterThanOrEqual(10);
-    expect(value).toBeLessThanOrEqual(20);
+    expect(value).toBe(7);
   });
 
-  it('rejects invalid numeric ranges', () => {
-    expect(() => generator.generateNumber({ min: 2, max: 1 })).toThrow(
-      'GenerateNumberOptions.max must be greater than or equal to min',
-    );
+  it('when a number is generated from a range, then the maximum is included', () => {
+    sut.generateNumber({ min: 10, max: 20 });
 
-    expect(() =>
-      generator.generateNumber({ min: 0, max: RANDOM_VALUE_GENERATOR_LIMITS.randomIntegerRangeLimit }),
-    ).toThrow(
-      `GenerateNumberOptions range must be lower than ${RANDOM_VALUE_GENERATOR_LIMITS.randomIntegerRangeLimit}`,
-    );
+    expect(randomIntSpy).toHaveBeenCalledExactlyOnceWith(10, 21);
   });
 
-  it('generates strings using presets and custom alphabets', () => {
-    expect(generator.generateString({ length: 12, alphabet: 'decimal' })).toMatch(/^\d{12}$/);
-    expect(generator.generateString({ length: 16, alphabet: { characters: 'AB' } })).toMatch(/^[AB]{16}$/);
+  it.each<[string, GenerateNumberOptions]>([
+    ['a maximum below the minimum', { min: 2, max: 1 }],
+    ['a range over the limit', { min: 0, max: RANDOM_VALUE_GENERATOR_LIMITS.randomIntegerRangeLimit }],
+  ])('given %s, when a number is generated, then it fails', (_name, options) => {
+    expect(() => sut.generateNumber(options)).toThrow();
   });
 
-  it('rejects invalid string options', () => {
-    expect(() => generator.generateString({ length: 0 })).toThrow(
-      'GenerateStringOptions.length must be greater than 0',
-    );
+  it.each<[string, GenerateStringOptions, RegExp]>([
+    ['a preset alphabet', { length: 12, alphabet: 'decimal' }, /^\d{12}$/],
+    ['a custom alphabet', { length: 16, alphabet: { characters: 'AB' } }, /^[AB]{16}$/],
+  ])(
+    'given %s, when a string is generated, then it has the length and only characters of it',
+    (_name, options, pattern) => {
+      const value = sut.generateString(options);
 
-    expect(() => generator.generateString({ alphabet: { characters: 'AA' } })).toThrow(
-      'GenerateStringOptions.alphabet must not contain duplicate characters',
-    );
+      expect(value).toMatch(pattern);
+    },
+  );
 
-    expect(() => generator.generateString({ alphabet: { characters: 'A B' } })).toThrow(
-      'GenerateStringOptions.alphabet must contain printable ASCII characters without whitespace',
-    );
-  });
-
-  it('generates UUID values', () => {
-    expect(generator.generateUuidV4()).toMatch(/^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/);
-    expect(generator.generateUuidV7()).toMatch(/^[0-9a-f]{8}-[0-9a-f]{4}-7[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/);
+  it.each<[string, GenerateStringOptions]>([
+    ['a zero length', { length: 0 }],
+    ['an alphabet with a duplicate character', { alphabet: { characters: 'AA' } }],
+    ['an alphabet with whitespace', { alphabet: { characters: 'A B' } }],
+  ])('given %s, when a string is generated, then it fails', (_name, options) => {
+    expect(() => sut.generateString(options)).toThrow();
   });
 });

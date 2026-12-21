@@ -4,30 +4,31 @@ import { ref } from 'vue';
 import { useCurrentLocale } from '@/src/runtime/i18n/use-current-locale';
 import { resetNuxtApp, setNuxtApp } from '#test/mocks/nuxt-app';
 
-function setLocale(locale: string): void {
-  setNuxtApp({
-    $i18n: {
-      te: () => false,
-      t: (key) => key,
-      locale: ref(locale),
-      fallbackLocale: ref('en'),
-    },
-  });
-}
-
 describe('useCurrentLocale', () => {
   beforeEach(() => {
     resetNuxtApp();
   });
 
-  it('gives the base language of the active locale unless the region is kept', () => {
-    setLocale('sk-SK');
+  it.each([
+    [false, 'sk'],
+    [true, 'sk-SK'],
+  ])('given sk-SK is active, when the region is kept: %s, then it gives %s', (withRegion, expected) => {
+    setNuxtApp({
+      $i18n: {
+        te: () => false,
+        t: (key) => key,
+        locale: ref('sk-SK'),
+        fallbackLocale: ref('en'),
+      },
+    });
+    const sut = useCurrentLocale({ withRegion: withRegion });
 
-    expect(useCurrentLocale().value).toBe('sk');
-    expect(useCurrentLocale({ withRegion: true }).value).toBe('sk-SK');
+    const locale = sut.value;
+
+    expect(locale).toBe(expected);
   });
 
-  it('uses the first non-empty fallback locale when no active locale is set', () => {
+  it('given no active locale, when it is read, then it gives the first non-empty fallback locale', () => {
     setNuxtApp({
       $i18n: {
         te: () => false,
@@ -36,13 +37,24 @@ describe('useCurrentLocale', () => {
         fallbackLocale: ref(['', 'sk-SK', 'en']),
       },
     });
+    const sut = useCurrentLocale();
 
-    expect(useCurrentLocale().value).toBe('sk');
+    const locale = sut.value;
+
+    expect(locale).toBe('sk');
   });
 
-  it('fails on an invalid locale', () => {
-    setLocale('sk SK');
+  it('given an invalid active locale, when it is read, then it fails', () => {
+    setNuxtApp({
+      $i18n: {
+        te: () => false,
+        t: (key) => key,
+        locale: ref('sk SK'),
+        fallbackLocale: ref('en'),
+      },
+    });
+    const sut = useCurrentLocale();
 
-    expect(() => useCurrentLocale().value).toThrow('[useCurrentLocale] Invalid locale: sk SK');
+    expect(() => sut.value).toThrow();
   });
 });

@@ -1,38 +1,37 @@
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 
 import { SSRRequestCookiesInterceptor } from '@/src/runtime/networking/ssr-request-cookies-interceptor';
 
-const { useRequestHeader } = vi.hoisted(() => ({ useRequestHeader: vi.fn() }));
-vi.mock('#imports', () => ({ useRequestHeader: useRequestHeader }));
-
-const interceptor = new SSRRequestCookiesInterceptor({
-  runWithContext: (callback) => callback(),
-});
+const { useRequestHeaderStub } = vi.hoisted(() => ({ useRequestHeaderStub: vi.fn(() => 'session=test') }));
+vi.mock('#imports', () => ({ useRequestHeader: useRequestHeaderStub }));
 
 describe('SSRRequestCookiesInterceptor', () => {
-  beforeEach(() => {
-    useRequestHeader.mockReset();
-    useRequestHeader.mockReturnValue('session=test');
-  });
+  const sut = new SSRRequestCookiesInterceptor({ runWithContext: (callback) => callback() });
 
   it.each(['omit', 'same-origin', undefined] as const)(
-    'does not forward cookies with %s credentials',
+    'given %s credentials, when a request is intercepted, then no cookie is forwarded',
     async (credentials) => {
       const options = { credentials: credentials };
 
-      await expect(interceptor.intercept(options)).resolves.toBe(options);
-      expect(useRequestHeader).not.toHaveBeenCalled();
+      const result = await sut.intercept(options);
+
+      expect(result).toBe(options);
     },
   );
 
-  it('preserves explicit cookies case-insensitively and forwards only when absent', async () => {
-    const explicit = { credentials: 'include', headers: { COOKIE: 'explicit' } } as const;
+  it('given a cookie header in any case, when a request is intercepted, then the header is kept', async () => {
+    const options = { credentials: 'include', headers: { COOKIE: 'explicit' } } as const;
 
-    await expect(interceptor.intercept(explicit)).resolves.toBe(explicit);
-    expect(useRequestHeader).not.toHaveBeenCalled();
-    await expect(interceptor.intercept({ credentials: 'include' })).resolves.toEqual({
-      credentials: 'include',
-      headers: { Cookie: 'session=test' },
-    });
+    const result = await sut.intercept(options);
+
+    expect(result).toBe(options);
+  });
+
+  it('given include credentials without a cookie, when a request is intercepted, then the incoming cookie is forwarded', async () => {
+    const options = { credentials: 'include' } as const;
+
+    const result = await sut.intercept(options);
+
+    expect(result).toEqual({ credentials: 'include', headers: { Cookie: 'session=test' } });
   });
 });

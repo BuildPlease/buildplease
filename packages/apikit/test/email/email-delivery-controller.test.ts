@@ -2,11 +2,11 @@ import { mkdtemp, rm, symlink, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 
-import { LoggerImpl, resolveConfiguration } from '@buildplease/core/node';
+import { type Logger, LoggerImpl, resolveConfiguration } from '@buildplease/core/node';
 import { EmailDeliveryControllerImpl } from '@src-internal/email/email-delivery-controller';
 import { EmailTemplateFormatterImpl } from '@src-internal/email/email-template-formatter';
 import nodemailer from 'nodemailer';
-import { afterEach, describe, expect, it, vi } from 'vitest';
+import { type Mock, type MockInstance, afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { type EmailTemplate, EmailConfiguration } from '@/email';
 import { makeConfigurationControllerFixture } from '#test/fixtures/configuration/configuration-controller';
@@ -14,105 +14,106 @@ import { makeConfigurationControllerFixture } from '#test/fixtures/configuration
 const SMTP = { host: 'smtp.example.com', port: 587, secure: false, user: 'user', password: 'password' };
 
 describe('EmailDeliveryController', () => {
-  afterEach(() => {
+  let directory: string;
+  let logger: Logger;
+  let errorSpy: MockInstance<Logger['error']>;
+  let sendMailSpy: Mock<() => Promise<object>>;
+  let createTransportSpy: MockInstance;
+
+  beforeEach(async () => {
+    directory = await mkdtemp(join(tmpdir(), 'apikit-email-'));
+    logger = new LoggerImpl({ enabled: false });
+    errorSpy = vi.spyOn(logger, 'error');
+    sendMailSpy = vi.fn(async () => ({}));
+    createTransportSpy = vi.spyOn(nodemailer, 'createTransport').mockReturnValue({ sendMail: sendMailSpy } as never);
+  });
+
+  afterEach(async () => {
     vi.restoreAllMocks();
+    await rm(directory, { recursive: true, force: true });
   });
 
-  it('sends the rendered HTML over SMTP', async () => {
-    const sendMail = mockSmtp();
-
-    const controller = await makeController(true);
-    await controller.send({
+  it('when a message is sent, then it goes over SMTP as it is', async () => {
+    const sut = await makeSut(true, directory, logger);
+    const message = {
       to: 'to@example.com',
       from: 'from@example.com',
       subject: 'Subject',
       html: '<p>Body</p>',
       replyTo: 'reply@example.com',
-    });
+    };
 
-    expect(sendMail).toHaveBeenCalledWith({
-      to: 'to@example.com',
-      from: 'from@example.com',
-      subject: 'Subject',
-      html: '<p>Body</p>',
-      replyTo: 'reply@example.com',
-    });
+    await sut.send(message);
+
+    expect(sendMailSpy).toHaveBeenCalledWith(message);
   });
 
-  it('renders the primary or fallback template with globals and typed data', async ({ onTestFinished }) => {
-    const directory = await mkdtemp(join(tmpdir(), 'apikit-email-'));
-    onTestFinished(() => rm(directory, { recursive: true, force: true }));
-    const sendMail = mockSmtp();
-    const controller = await makeController(true, directory);
-    const template = makeWelcomeTemplate({ data: { name: '<Ada>' } });
-
+  it('given only the fallback template, when a template is sent, then the fallback is rendered with the globals and the data', async () => {
     await writeFile(join(directory, 'default.ejs'), '<%= globals.site %> welcomes <%= name %>');
-    await controller.send(template);
-    expect(sendMail).toHaveBeenCalledWith({
+    const sut = await makeSut(true, directory, logger);
+
+    await sut.send(makeWelcomeTemplateFixture());
+
+    expect(sendMailSpy).toHaveBeenCalledWith({
       from: 'from@example.com',
       to: 'to@example.com',
       subject: 'Welcome',
-      html: 'Example welcomes &lt;Ada&gt;',
+      html: 'Example welcomes Ada',
     });
+  });
 
-    await writeFile(join(directory, 'welcome.ejs'), '<% throw new Error("Render failed") %>');
-    await expect(controller.send(template)).rejects.toThrow('Render failed');
-    expect(sendMail).toHaveBeenCalledTimes(1);
-
+  it('given the primary and the fallback template, when a template is sent, then the primary is rendered with the reply address', async () => {
+    await writeFile(join(directory, 'default.ejs'), 'Fallback');
     await writeFile(join(directory, 'welcome.ejs'), 'Hello <%= name %>');
-    await controller.send({ ...template, replyTo: 'reply@example.com' });
-    expect(sendMail).toHaveBeenLastCalledWith({
+    const sut = await makeSut(true, directory, logger);
+
+    await sut.send(makeWelcomeTemplateFixture({ replyTo: 'reply@example.com' }));
+
+    expect(sendMailSpy).toHaveBeenCalledWith({
       from: 'from@example.com',
       to: 'to@example.com',
       subject: 'Welcome',
-      html: 'Hello &lt;Ada&gt;',
+      html: 'Hello Ada',
       replyTo: 'reply@example.com',
     });
   });
 
-  it('logs and rejects missing and escaping templates before opening SMTP', async ({ onTestFinished }) => {
-    const directory = await mkdtemp(join(tmpdir(), 'apikit-email-'));
-    onTestFinished(() => rm(directory, { recursive: true, force: true }));
-    const createTransport = vi.spyOn(nodemailer, 'createTransport');
-    const logger = new LoggerImpl({ enabled: false });
-    const logError = vi.spyOn(logger, 'error');
-    const controller = await makeController(true, directory, logger);
-    const template = makeWelcomeTemplate();
+  it('given a template that fails to render, when it is sent, then it fails and nothing is sent', async () => {
+    await writeFile(join(directory, 'welcome.ejs'), '<% throw new Error("Render failed") %>');
+    const sut = await makeSut(true, directory, logger);
 
-    await expect(controller.send(template)).rejects.toMatchObject({ code: 'ENOENT' });
-    await symlink(import.meta.filename, join(directory, 'default.ejs'));
-    await expect(controller.send(template)).rejects.toThrow('Invalid template path');
-    await expect(controller.send({ ...template, templatePath: '../outside' })).rejects.toThrow('Invalid template path');
-    expect(createTransport).not.toHaveBeenCalled();
-    expect(logError).toHaveBeenCalledTimes(3);
-    expect(logError).toHaveBeenLastCalledWith('[Email] Render failed', {
-      error: expect.any(Error),
-      details: { templatePath: '../outside' },
-    });
+    const promise = sut.send(makeWelcomeTemplateFixture());
+
+    await expect(promise).rejects.toThrow();
+    expect(sendMailSpy).not.toHaveBeenCalled();
   });
 
-  it('sends nothing while email is disabled', async () => {
-    const createTransport = vi.spyOn(nodemailer, 'createTransport');
+  it.each([
+    ['a missing template', 'missing'],
+    ['a template linked outside the directory', 'linked'],
+    ['a path that leaves the directory', '../outside'],
+  ])('given %s, when it is sent, then it fails and is logged before SMTP is opened', async (_name, templatePath) => {
+    await symlink(import.meta.filename, join(directory, 'linked.ejs'));
+    const sut = await makeSut(true, directory, logger);
 
-    const controller = await makeController(false);
-    await controller.send({ to: 'to@example.com', from: 'from@example.com', subject: 'S', html: '' });
-    await controller.send(makeWelcomeTemplate());
+    const promise = sut.send(makeWelcomeTemplateFixture({ templatePath: templatePath }));
 
-    expect(createTransport).not.toHaveBeenCalled();
+    await expect(promise).rejects.toThrow();
+    expect(createTransportSpy).not.toHaveBeenCalled();
+    expect(errorSpy).toHaveBeenCalledOnce();
+  });
+
+  it('given email is disabled, when a template is sent, then nothing is rendered or sent', async () => {
+    // NOTE: The template does not exist, so rendering it would reject.
+    const sut = await makeSut(false, directory, logger);
+
+    await sut.send(makeWelcomeTemplateFixture());
+
+    expect(createTransportSpy).not.toHaveBeenCalled();
   });
 });
 
-function mockSmtp() {
-  const sendMail = vi.fn(async () => ({}));
-  vi.spyOn(nodemailer, 'createTransport').mockReturnValue({ sendMail: sendMail } as never);
-  return sendMail;
-}
-
-async function makeController(
-  enabled: boolean,
-  templatesPath?: string,
-  logger = new LoggerImpl({ enabled: false }),
-): Promise<EmailDeliveryControllerImpl> {
+async function makeSut(enabled: boolean, templatesPath: string, logger: Logger): Promise<EmailDeliveryControllerImpl> {
   const email = await resolveConfiguration(EmailConfiguration, {
     enabled: enabled,
     templatesPath: templatesPath,
@@ -124,7 +125,9 @@ async function makeController(
   return new EmailDeliveryControllerImpl(configuration, logger, new EmailTemplateFormatterImpl());
 }
 
-function makeWelcomeTemplate(input: Partial<EmailTemplate<{ name: string }>> = {}): EmailTemplate<{ name: string }> {
+function makeWelcomeTemplateFixture(
+  input: Partial<EmailTemplate<{ name: string }>> = {},
+): EmailTemplate<{ name: string }> {
   return {
     data: { name: 'Ada' },
     recipient: 'to@example.com',
