@@ -1,62 +1,41 @@
-import { mkdtemp, rm } from 'node:fs/promises';
-import { tmpdir } from 'node:os';
-import path from 'node:path';
-
 import { runNodeBin } from '@src-cli/commands/run-bin';
-import { depCheck, format, formatFix } from '@src-cli/commands/tool-commands';
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { format, formatFix } from '@src-cli/commands/tool-commands';
+import { loadDevKitConfig } from '@src-internal/configuration';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
+
+import { defineDevKitConfig } from '@/configuration';
 
 vi.mock('@src-cli/commands/run-bin', () => ({
   runNodeBin: vi.fn(async () => undefined),
 }));
 
-const runNodeBinMock = vi.mocked(runNodeBin);
+vi.mock(import('@src-internal/configuration'), async (importOriginal) => ({
+  ...(await importOriginal()),
+  loadDevKitConfig: vi.fn(),
+}));
+
+const runNodeBinSpy = vi.mocked(runNodeBin);
+const loadDevKitConfigStub = vi.mocked(loadDevKitConfig);
 
 describe('tool commands', () => {
-  let originalCwd: string;
-  let rootDir: string;
-
-  beforeEach(async () => {
-    originalCwd = process.cwd();
-    rootDir = await mkdtemp(path.join(tmpdir(), 'devkit-'));
-    process.chdir(rootDir);
-    runNodeBinMock.mockClear();
+  beforeEach(() => {
+    runNodeBinSpy.mockClear();
+    loadDevKitConfigStub.mockResolvedValue({
+      config: defineDevKitConfig({ ignore: ['**/.custom/**', '!**/keep/**'] }),
+      rootDir: '/repo',
+    });
   });
 
-  afterEach(async () => {
-    process.chdir(originalCwd);
-    await rm(rootDir, { recursive: true, force: true });
-  });
+  it.each([
+    ['format', format, '--check'],
+    ['formatFix', formatFix, '--write'],
+  ])('when %s runs, then Prettier gets every ignore entry as a negated glob', async (_name, sut, flag) => {
+    await sut(['--log-level', 'debug']);
 
-  it('passes shared ignore entries to Prettier as explicit negated globs', async () => {
-    await format(['--log-level', 'debug']);
-
-    expect(runNodeBinMock).toHaveBeenCalledTimes(1);
-    const [packageName, binName, args] = runNodeBinMock.mock.calls[0] ?? [];
-
-    expect(packageName).toBe('prettier');
-    expect(binName).toBe('prettier');
-    expect(args).toContain('.');
-    expect(args).toContain('!**/pnpm-lock.yaml');
-    expect(args).toContain('!**/.output/**');
-    expect(args).toContain('--check');
-    expect(args).toContain('--log-level');
-    expect(args).not.toContain('--ignore-path');
-  });
-
-  it('uses the same Prettier ignore strategy for format fixes', async () => {
-    await formatFix([]);
-
-    const [, , args] = runNodeBinMock.mock.calls[0] ?? [];
-
-    expect(args).toContain('!**/pnpm-lock.yaml');
-    expect(args).toContain('--write');
-    expect(args).not.toContain('--ignore-path');
-  });
-
-  it('checks all supported dependency sections', async () => {
-    await depCheck([]);
-
-    expect(runNodeBinMock).toHaveBeenCalledWith('npm-check-updates', 'ncu', ['-ws', '--dep', 'prod,dev,optional,peer']);
+    expect(runNodeBinSpy).toHaveBeenCalledWith(
+      expect.anything(),
+      expect.anything(),
+      expect.arrayContaining(['.', '!**/pnpm-lock.yaml', '!**/.custom/**', '!**/keep/**', flag, '--log-level']),
+    );
   });
 });

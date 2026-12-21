@@ -4,20 +4,22 @@ import { ref } from 'vue';
 import { LanguageInterceptor } from '@/src/runtime/networking/language-interceptor';
 import { resetNuxtApp, setNuxtApp } from '#test/mocks/nuxt-app';
 
-const interceptor = new LanguageInterceptor({
-  runWithContext: (callback) => callback(),
-});
-
 describe('LanguageInterceptor', () => {
-  afterEach(resetNuxtApp);
+  const sut = new LanguageInterceptor({ runWithContext: (callback) => callback() });
 
-  it('preserves an explicit language header regardless of case', async () => {
-    const options = { headers: { 'ACCEPT-LANGUAGE': 'en' } };
-
-    await expect(interceptor.intercept(options)).resolves.toBe(options);
+  afterEach(() => {
+    resetNuxtApp();
   });
 
-  it('adds the current locale language when no header was supplied', async () => {
+  it('given a language header in any case, when a request is intercepted, then the header is kept', async () => {
+    const options = { headers: { 'ACCEPT-LANGUAGE': 'en' } };
+
+    const result = await sut.intercept(options);
+
+    expect(result).toBe(options);
+  });
+
+  it('given no language header, when a request is intercepted, then the current language is added', async () => {
     setNuxtApp({
       $i18n: {
         te: () => false,
@@ -27,8 +29,8 @@ describe('LanguageInterceptor', () => {
       },
     });
 
-    await expect(interceptor.intercept({})).resolves.toEqual({
-      headers: { 'Accept-Language': 'sk' },
-    });
+    const result = await sut.intercept({});
+
+    expect(result).toEqual({ headers: { 'Accept-Language': 'sk' } });
   });
 });

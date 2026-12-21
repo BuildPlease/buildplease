@@ -13,17 +13,19 @@ vi.mock('@src-cli/commands/run-bin', () => ({
   runExecutable: vi.fn(async () => undefined),
 }));
 
-const runExecutableMock = vi.mocked(runExecutable);
+const runExecutableSpy = vi.mocked(runExecutable);
 
 describe('clean-deep', () => {
+  const sut = run;
   let originalCwd: string;
   let rootDir: string;
 
   beforeEach(async () => {
     originalCwd = process.cwd();
+    // NOTE: An empty working directory keeps the node_modules scan away from the repository.
     rootDir = await mkdtemp(path.join(tmpdir(), 'devkit-'));
     process.chdir(rootDir);
-    runExecutableMock.mockClear();
+    runExecutableSpy.mockClear();
 
     vi.spyOn(Console.prototype, 'start').mockImplementation(() => undefined);
     vi.spyOn(Console.prototype, 'info').mockImplementation(() => undefined);
@@ -36,13 +38,13 @@ describe('clean-deep', () => {
     vi.restoreAllMocks();
   });
 
-  it('reads --cache=false and --lock from the parsed arguments', async () => {
+  it('given --cache=false and --lock, when it runs, then it removes the lock file and only reinstalls', async () => {
     const lockPath = path.join(rootDir, 'pnpm-lock.yaml');
     await writeFile(lockPath, '');
 
-    await runCommand(run, { rawArgs: ['clean-deep', '--cache=false', '--lock'] });
+    await runCommand(sut, { rawArgs: ['clean-deep', '--cache=false', '--lock'] });
 
     expect(existsSync(lockPath)).toBe(false);
-    expect(runExecutableMock.mock.calls.map(([, args]) => args)).toEqual([['install']]);
+    expect(runExecutableSpy.mock.calls.map(([, args]) => args)).toEqual([['install']]);
   });
 });

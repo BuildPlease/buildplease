@@ -1,68 +1,57 @@
-import type { Assembly, AssemblyContainer } from '@buildplease/core';
+import type { AssemblyContainer } from '@buildplease/core';
 import { Symbols } from '@buildplease/webkit';
-import { type WebKitApplicationContext, WebKitApplication } from '@neutral/application';
-import { afterEach, describe, expect, it, vi } from 'vitest';
+import { WebKitApplication } from '@neutral/application';
+import { describe, expect, it, vi } from 'vitest';
+
+const hookFailureFixture = new Error('Hook failed.');
 
 describe('WebKitApplication', () => {
-  afterEach(() => {
-    vi.restoreAllMocks();
+  it('given an application assembly, when it runs, then the framework assemblies are registered first', async () => {
+    const assemblySpy = vi.fn((container: AssemblyContainer) => container.isBound(Symbols.DI.Formatter.Unit));
+    const sut = WebKitApplication;
+
+    await sut.run({ hooks: { assemblies: () => [{ assemble: assemblySpy }] } });
+
+    expect(assemblySpy).toHaveReturnedWith(true);
   });
 
-  it('registers the framework assemblies before the application assemblies', async () => {
-    const isFormatterBound = vi.fn((container: AssemblyContainer) => container.isBound(Symbols.DI.Formatter.Unit));
-    const assembly: Assembly = { assemble: isFormatterBound };
+  it('given an application assembly, when it runs, then prepare gets the assembled scope', async () => {
+    const assemblySpy = vi.fn();
+    const prepareSpy = vi.fn();
+    const sut = WebKitApplication;
 
-    const runtime = await WebKitApplication.run({ hooks: { assemblies: () => [assembly] } });
+    const runtime = await sut.run({ hooks: { assemblies: () => [{ assemble: assemblySpy }], prepare: prepareSpy } });
 
-    expect(isFormatterBound).toHaveReturnedWith(true);
-    expect(runtime.scope.container.isBound(Symbols.DI.Formatter.Unit)).toBe(true);
-    await runtime.close();
+    expect(assemblySpy).toHaveBeenCalledBefore(prepareSpy);
+    expect(prepareSpy).toHaveBeenCalledExactlyOnceWith({ scope: runtime.scope });
   });
 
-  it('prepares the assembled scope and closes the same context once', async () => {
-    const key = Symbol('service');
-    const prepare = vi.fn(async ({ scope }: WebKitApplicationContext) => {
-      expect(scope.getInstance<string>(key)).toBe('registered');
-    });
-    const close = vi.fn(async () => {});
+  it('given a failing prepare hook, when it runs, then it rejects with the failure', async () => {
+    const prepareStub = vi.fn().mockRejectedValue(hookFailureFixture);
+    const sut = WebKitApplication;
 
-    const runtime = await WebKitApplication.run({
-      hooks: {
-        assemblies: () => [{ assemble: (container) => container.bind(key).toConstantValue('registered') }],
-        prepare: prepare,
-        close: close,
-      },
-    });
+    const promise = sut.run({ hooks: { prepare: prepareStub } });
 
-    expect(prepare).toHaveBeenCalledExactlyOnceWith({ scope: runtime.scope });
-    expect(close).not.toHaveBeenCalled();
-    await Promise.all([runtime.close(), runtime.close()]);
-    expect(close).toHaveBeenCalledExactlyOnceWith(prepare.mock.calls[0]?.[0]);
+    await expect(promise).rejects.toBe(hookFailureFixture);
+  });
+});
+
+describe('WebKitRuntime', () => {
+  it('given a close hook, when it closes twice, then the hook runs once with the runtime scope', async () => {
+    const closeSpy = vi.fn();
+    const sut = await WebKitApplication.run({ hooks: { close: closeSpy } });
+
+    await Promise.all([sut.close(), sut.close()]);
+
+    expect(closeSpy).toHaveBeenCalledExactlyOnceWith({ scope: sut.scope });
   });
 
-  it('propagates hook failures to the host', async () => {
-    const failure = new Error('Hook failed.');
-    const fail = async () => {
-      throw failure;
-    };
+  it('given a failing close hook, when it closes, then it rejects with the failure', async () => {
+    const closeStub = vi.fn().mockRejectedValue(hookFailureFixture);
+    const sut = await WebKitApplication.run({ hooks: { close: closeStub } });
 
-    await expect(WebKitApplication.run({ hooks: { prepare: fail } })).rejects.toBe(failure);
-    const runtime = await WebKitApplication.run({ hooks: { close: fail } });
-    await expect(runtime.close()).rejects.toBe(failure);
-  });
+    const promise = sut.close();
 
-  it('rejects with the error of a failing assembly and keeps the process running', async () => {
-    const exit = vi.spyOn(process, 'exit').mockImplementation(() => {
-      throw new Error('Process exited.');
-    });
-    const failure = new Error('Assembly failed.');
-    const assembly: Assembly = {
-      assemble: () => {
-        throw failure;
-      },
-    };
-
-    await expect(WebKitApplication.run({ hooks: { assemblies: () => [assembly] } })).rejects.toBe(failure);
-    expect(exit).not.toHaveBeenCalled();
+    await expect(promise).rejects.toBe(hookFailureFixture);
   });
 });

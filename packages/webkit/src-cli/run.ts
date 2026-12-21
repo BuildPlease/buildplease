@@ -55,7 +55,7 @@ async function loadConfiguration(dir: string): Promise<WebKitConfiguration> {
   return configuration;
 }
 
-function parseBuildOptions(args: readonly string[]): BuildOptions {
+export function parseBuildOptions(args: readonly string[]): BuildOptions {
   let dir = process.cwd();
   let envFile: string | undefined;
 

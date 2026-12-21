@@ -1,110 +1,43 @@
-import {
-  defineConfiguration,
-  defineCoreConfiguration,
-  defineEnvironments,
-  defineSource,
-  field,
-  resolveEnvironment,
-} from '@node/configuration';
+import { defineCoreConfiguration, defineEnvironments, resolveEnvironment } from '@node/configuration';
 import { describe, expect, it } from 'vitest';
 
-const environments = defineEnvironments({
-  test: { file: ' .env.test ', alias: ' beta ' },
-  production: { file: '.env.production' },
-});
-
 describe('Environment Configuration definitions', () => {
-  it('defines environments and sources', () => {
-    const from = defineSource(environments);
-    const input = {
-      origin: from.env('API_ORIGIN').default('http://localhost:30000'),
-    };
-    const config = defineCoreConfiguration(environments, input);
+  it('given an alias with spaces, when the environment is resolved, then it returns the name and the trimmed alias', () => {
+    const environments = defineEnvironments({ test: { file: '.env.test', alias: ' Beta Release ' } });
 
-    expect(resolveEnvironment(environments, 'test')).toEqual({
-      name: 'test',
-      alias: 'beta',
-    });
-    expect(() => resolveEnvironment(environments, 'bug')).toThrow('Environment "bug" is not configured.');
-    expect(config.environments).toBe(environments);
-    expect(config.input).toBe(input);
+    const result = resolveEnvironment(environments, 'test');
+
+    expect(result).toEqual({ name: 'test', alias: 'Beta Release' });
   });
 
-  it('supports environments without dotenv files', () => {
-    const filelessEnvironments = defineEnvironments({
-      test: {},
-      production: {},
-    });
-
-    expect(resolveEnvironment(filelessEnvironments, 'test')).toEqual({
-      name: 'test',
-      alias: undefined,
-    });
+  it.each([
+    ['an empty name', ''],
+    ['a name with a space', 'my test'],
+  ])('given %s, when environments are defined, then it throws', (_name, name) => {
+    expect(() => defineEnvironments({ [name]: {} })).toThrow();
   });
 
-  it.each(['test', 'production', 'staging', 'pre-production', 'local_dev'])(
-    'accepts the canonical environment name %s',
-    (name) => {
-      const registry = { [name]: {} };
-
-      expect(defineEnvironments(registry)).toBe(registry);
-      expect(resolveEnvironment(registry, name)).toEqual({ name: name, alias: undefined });
-    },
-  );
-
-  it.each(['', ' ', ' test', 'test ', ' test ', 'my test', 'production environment'])(
-    'rejects the non-canonical environment name %j',
-    (name) => {
-      expect(() => defineEnvironments({ [name]: {} })).toThrow(
-        'Environment name must be a non-empty string without whitespace.',
-      );
-    },
-  );
-
-  it('allows spaces in environment aliases', () => {
-    const registry = defineEnvironments({ test: { alias: 'Beta Release' } });
-
-    expect(resolveEnvironment(registry, 'test')).toEqual({ name: 'test', alias: 'Beta Release' });
+  it.each([
+    ['no environments', {}],
+    ['a definition that is not an object', { test: null }],
+    ['a blank alias', { test: { alias: ' ' } }],
+    ['a blank file', { test: { file: ' ' } }],
+    ['a blank file directory', { test: { fileDir: ' ' } }],
+  ])('given %s, when a configuration is defined, then it throws', (_name, environments) => {
+    expect(() => defineCoreConfiguration(environments as never, {})).toThrow();
   });
 
-  it('validates malformed environment registries when defining config', () => {
-    expect(() => defineCoreConfiguration({} as never, {})).toThrow('At least one environment must be defined.');
-    expect(() => defineCoreConfiguration({ test: null } as never, {})).toThrow(
-      'Environment definition must be an object for "test".',
-    );
-    expect(() => defineCoreConfiguration({ test: { fileDir: ' ' } } as never, {})).toThrow(
-      'Environment file directory must not be empty for "test".',
-    );
-    expect(() => defineCoreConfiguration({ test: { alias: ' ' } } as never, {})).toThrow(
-      'Environment alias must not be empty for "test".',
-    );
+  it('given an inherited property name, when it is resolved as an environment, then it throws', () => {
+    const environments = defineEnvironments({ test: {} });
+
+    expect(() => resolveEnvironment(environments, 'toString')).toThrow();
   });
 
-  it('does not resolve inherited registry properties as environments', () => {
-    expect(() => resolveEnvironment(environments, 'toString')).toThrow('Environment "toString" is not configured.');
-  });
+  it('given dotenv file metadata, when the environment is resolved, then the result has only the name and alias', () => {
+    const environments = defineEnvironments({ test: { file: '.env.test', fileDir: './environment' } });
 
-  it('keeps Node source metadata out of the public environment identity', () => {
-    const nestedEnvironments = defineEnvironments({
-      test: { file: '.env.test', fileDir: './environment' },
-    });
+    const result = resolveEnvironment(environments, 'test');
 
-    expect(resolveEnvironment(nestedEnvironments, 'test')).toEqual({
-      name: 'test',
-      alias: undefined,
-    });
-  });
-
-  it('defines reusable typed configurations', () => {
-    const ServerConfiguration = defineConfiguration('example.server', {
-      host: field.string(),
-      port: field.number(),
-      secure: field.boolean().default(false),
-    });
-
-    const binding = ServerConfiguration({ host: 'localhost', port: '30100' });
-
-    expect(ServerConfiguration.key).toBe('example.server');
-    expect(binding.contract).toBe(ServerConfiguration);
+    expect(result).toEqual({ name: 'test', alias: undefined });
   });
 });

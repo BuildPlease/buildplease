@@ -2,15 +2,16 @@ import { PhoneNumberValidationControllerImpl } from '@src-internal/phone-number/
 import { describe, expect, it } from 'vitest';
 
 describe('PhoneNumberValidationController', () => {
-  const controller = new PhoneNumberValidationControllerImpl();
+  const sut = new PhoneNumberValidationControllerImpl();
 
-  it('accepts a phone number with + and one in the national form of the default country', () => {
-    expect(controller.isValid('+421 903 123 456')).toBe(true);
-    expect(controller.isValid('0903 123 456', 'SK')).toBe(true);
-  });
+  it.each<[string, string | undefined, boolean]>([
+    ['+421 903 123 456', undefined, true],
+    ['0903 123 456', 'SK', true],
+    ['0903 123 456', undefined, false],
+    ['call +421 903 123 456 now', undefined, false],
+  ])('given %s and the default country %s, when it is validated, then it is %s', (phoneNumber, country, expected) => {
+    const isValid = sut.isValid(phoneNumber, country);
 
-  it('rejects a national number without a default country and a number inside other text', () => {
-    expect(controller.isValid('0903 123 456')).toBe(false);
-    expect(controller.isValid('call +421 903 123 456 now')).toBe(false);
+    expect(isValid).toBe(expected);
   });
 });

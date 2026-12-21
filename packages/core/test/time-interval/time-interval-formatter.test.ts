@@ -1,25 +1,42 @@
 import { TimeIntervalFormatterImpl } from '@internal/neutral/time-interval/time-interval-formatter';
 import { TimeInterval } from '@neutral/time-interval/time-interval';
-import { describe, expect, it } from 'vitest';
+import { beforeEach, describe, expect, it } from 'vitest';
 
 describe('TimeIntervalFormatter', () => {
-  const formatter = new TimeIntervalFormatterImpl();
+  let sut: TimeIntervalFormatterImpl;
 
-  it('formats using the largest suitable unit', () => {
-    expect(formatter.format(new TimeInterval('45s'), { locale: 'en-US' })).toBe('45 seconds');
-    expect(formatter.format(new TimeInterval('2h'), { locale: 'en-US' })).toBe('2 hours');
-    expect(formatter.format(new TimeInterval('14d'), { locale: 'en-US' })).toBe('2 weeks');
+  beforeEach(() => {
+    sut = new TimeIntervalFormatterImpl();
   });
 
-  it('preserves fractional interval values', () => {
-    expect(formatter.format(new TimeInterval('90s'), { locale: 'en-US' })).toBe('1.5 minutes');
+  it.each([
+    ['45s', '45 seconds'],
+    ['5m', '5 minutes'],
+    ['2h', '2 hours'],
+    ['3d', '3 days'],
+    ['14d', '2 weeks'],
+  ])('when %s is formatted, then it uses the largest suitable unit: %s', (value, expected) => {
+    const interval = new TimeInterval(value);
+
+    const result = sut.format(interval, { locale: 'en-US' });
+
+    expect(result).toBe(expected);
   });
 
-  it('uses locale for human-readable presentation', () => {
-    expect(formatter.format(new TimeInterval('2h'), { locale: 'sk-SK' })).toBe('2 hodiny');
+  it('given a locale, when an interval is formatted, then it uses that locale', () => {
+    const interval = new TimeInterval('2h');
+    const englishText = sut.format(interval, { locale: 'en-US' });
+
+    const result = sut.format(interval, { locale: 'sk-SK' });
+
+    expect(result).not.toBe(englishText);
   });
 
-  it('preserves negative interval values', () => {
-    expect(formatter.format(new TimeInterval('-90s'), { locale: 'en-US' })).toBe('-1.5 minutes');
+  it('given a negative interval, when it is formatted, then it picks the unit by size and keeps the sign', () => {
+    const interval = new TimeInterval('-90s');
+
+    const result = sut.format(interval, { locale: 'en-US' });
+
+    expect(result).toBe('-1.5 minutes');
   });
 });

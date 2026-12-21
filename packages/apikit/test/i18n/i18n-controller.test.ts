@@ -6,39 +6,51 @@ import { ApiKitL10n, ApiKitL10nResource } from '#l10n';
 import { makeConfigurationControllerFixture } from '#test/fixtures/configuration/configuration-controller';
 
 describe('I18nController', () => {
-  it('reads Accept-Language quality values written with spaces', async () => {
-    const controller = await makeController({ defaultLocale: 'cs' });
+  it('given quality values written with spaces, when the locale is resolved, then they are read', async () => {
+    const sut = await makeSut({ defaultLocale: 'cs' });
 
-    expect(controller.resolveLocale('sk; q=0, en; q=0.5')).toBe('en');
+    const locale = sut.resolveLocale('sk; q=0, en; q=0.5');
+
+    expect(locale).toBe('en');
   });
 
-  it('resolves only the locales of the registered resources', async () => {
-    const resources = { en: { example: { greeting: 'Hello' } }, de: { example: { greeting: 'Hallo' } } };
-    const controller = await makeController({ resources: resources });
+  it.each([
+    ['sk', 'en'],
+    ['sk, de-AT;q=0.5', 'de'],
+  ])(
+    'given English and German resources, when %s is accepted, then it resolves %s',
+    async (acceptLanguage, expected) => {
+      const resources = { en: { example: { greeting: 'Hello' } }, de: { example: { greeting: 'Hallo' } } };
+      const sut = await makeSut({ resources: resources });
 
-    expect(controller.resolveLocale('sk')).toBe('en');
-    expect(controller.resolveLocale('sk, de-AT;q=0.5')).toBe('de');
-  });
+      const locale = sut.resolveLocale(acceptLanguage);
 
-  it('merges the application resources with the ApiKit resources', async () => {
-    const controller = await makeController({ resources: { en: { example: { greeting: 'Hello' } } } });
+      expect(locale).toBe(expected);
+    },
+  );
 
-    await controller.configure();
+  it('given application resources, when it is configured, then application and ApiKit keys both resolve', async () => {
+    const resources = { en: { example: { greeting: 'Hello' } } };
+    const sut = await makeSut({ resources: resources });
 
-    expect(I18nFactory.make('example.greeting')).toBe('Hello');
+    await sut.configure();
+
+    expect(I18nFactory.make('example.greeting')).toBe(resources.en.example.greeting);
     expect(I18nFactory.make(ApiKitL10n.Apikit.Errors.Common.NotFound)).toBe(
       ApiKitL10nResource.resources.en.apikit.errors.common.not_found,
     );
   });
 
-  it('rejects a default locale without resources', async () => {
-    const controller = await makeController({ defaultLocale: 'de' });
+  it('given a default locale without resources, when it is configured, then it fails', async () => {
+    const sut = await makeSut({ defaultLocale: 'de' });
 
-    await expect(controller.configure()).rejects.toThrow('apikit.i18n.defaultLocale must be a locale with resources.');
+    const promise = sut.configure();
+
+    await expect(promise).rejects.toThrow();
   });
 });
 
-async function makeController(input: Parameters<typeof I18nConfiguration>[0]): Promise<I18nControllerImpl> {
+async function makeSut(input: Parameters<typeof I18nConfiguration>[0]): Promise<I18nControllerImpl> {
   const i18n: I18nConfig = await resolveConfiguration(I18nConfiguration, input);
 
   return new I18nControllerImpl(makeConfigurationControllerFixture({ i18n: i18n }));

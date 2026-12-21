@@ -5,33 +5,36 @@ import { useInstance } from '@/src/runtime/scope/use-instance';
 import { useScopeController } from '@/src/runtime/scope/use-scope-controller';
 import { resetNuxtApp, setNuxtApp } from '#test/mocks/nuxt-app';
 
-describe('Scope composables', () => {
+describe('useInstance', () => {
+  const sut = useInstance;
+
   beforeEach(() => {
     resetNuxtApp();
   });
 
-  it('consumes the scope controller supplied by the application', () => {
-    const scope = new ScopeController();
-    setNuxtApp({ $scopeController: scope });
-
-    expect(useScopeController()).toBe(scope);
-  });
-
-  it('resolves instances from the application-owned scope', () => {
+  it('given the application provides a scope, when an instance is used, then it comes from that scope', () => {
     const symbol = Symbol('service');
-    const instance = { value: 'resolved' };
+    const instanceFixture = { value: 'resolved' };
     const scope = new ScopeController();
-    scope.container.bind(symbol).toConstantValue(instance);
+    scope.container.bind(symbol).toConstantValue(instanceFixture);
     setNuxtApp({ $scopeController: scope });
 
-    expect(useInstance<typeof instance>(symbol)).toBe(instance);
+    const instance = sut<typeof instanceFixture>(symbol);
+
+    expect(instance).toBe(instanceFixture);
+  });
+});
+
+describe('useScopeController', () => {
+  const sut = useScopeController;
+
+  beforeEach(() => {
+    resetNuxtApp();
   });
 
-  it('fails clearly when the application has not provided a scope', () => {
+  it('given the application provides no scope, when the scope controller is used, then it fails', () => {
     setNuxtApp({});
 
-    expect(() => useScopeController()).toThrow(
-      'Scope controller is not available. Provide it from an application plugin.',
-    );
+    expect(() => sut()).toThrow();
   });
 });

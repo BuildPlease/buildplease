@@ -1,66 +1,45 @@
-import { describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it } from 'vitest';
 
 import { CoreL10nResource, defineL10n, defineL10nResource } from '#l10n';
 
 describe('l10n', () => {
-  it('composes resources into typed localization keys', () => {
-    const resource = CoreL10nResource.extend({
-      resources: {
-        sk: {
-          app: {
-            account: {
-              title: 'Účet',
-            },
-          },
-        },
-      },
-    });
-
-    const l10n = defineL10n(resource);
-
-    expect(l10n.App.Account.Title).toBe('app.account.title');
+  afterEach(() => {
+    Reflect.deleteProperty(Object.prototype, 'before');
+    Reflect.deleteProperty(Object.prototype, 'after');
   });
 
-  it('merges own resource keys without changing any prototype', () => {
-    const resource = defineL10nResource({
-      resources: { en: { ['__proto__']: { before: 'First' } } },
-    });
+  it('when resources are defined as L10n, then their keys become typed properties', () => {
+    const resource = CoreL10nResource.extend({ resources: { sk: { app: { account: { title: 'Účet' } } } } });
 
-    try {
-      const extended = resource.extend({
-        resources: { en: { ['__proto__']: { after: 'Second' } } },
-      });
+    const result = defineL10n(resource);
 
-      expect(Object.getPrototypeOf(extended.resources.en)).toBe(Object.prototype);
-      expect(Object.hasOwn(extended.resources.en, '__proto__')).toBe(true);
-      expect(extended.resources.en['__proto__']).toEqual({ before: 'First', after: 'Second' });
-      expect(Object.hasOwn(Object.prototype, 'before')).toBe(false);
-      expect(Object.hasOwn(Object.prototype, 'after')).toBe(false);
-      expect(resource.resources.en['__proto__']).toEqual({ before: 'First' });
-    } finally {
-      Reflect.deleteProperty(Object.prototype, 'before');
-      Reflect.deleteProperty(Object.prototype, 'after');
-    }
+    expect(result.App.Account.Title).toBe('app.account.title');
   });
 
-  it('does not use inherited values from locales missing a key', () => {
-    const resource = defineL10nResource({
-      resources: { en: { ['__proto__']: 'Text' }, sk: {} },
-    });
+  it('given resources with a __proto__ key, when they are extended, then the keys merge as own data and no prototype changes', () => {
+    const sut = defineL10nResource({ resources: { en: { ['__proto__']: { before: 'First' } } } });
 
-    expect(defineL10n(resource).Proto).toBe('__proto__');
+    const result = sut.extend({ resources: { en: { ['__proto__']: { after: 'Second' } } } });
+
+    expect(Object.getPrototypeOf(result.resources.en)).toBe(Object.prototype);
+    expect(Object.hasOwn(result.resources.en, '__proto__')).toBe(true);
+    expect(result.resources.en['__proto__']).toEqual({ before: 'First', after: 'Second' });
+    expect(Object.hasOwn(Object.prototype, 'before')).toBe(false);
+    expect(Object.hasOwn(Object.prototype, 'after')).toBe(false);
+    expect(sut.resources.en['__proto__']).toEqual({ before: 'First' });
   });
 
-  it('rejects resource keys that collapse to the same typed property', () => {
-    const resource = defineL10nResource({
-      resources: {
-        xx: {
-          duplicate_key: 'First',
-          'duplicate-key': 'Second',
-        },
-      },
-    });
+  it('given a __proto__ key that one locale lacks, when L10n is defined, then it does not read an inherited value', () => {
+    const resource = defineL10nResource({ resources: { en: { ['__proto__']: 'Text' }, sk: {} } });
 
-    expect(() => defineL10n(resource)).toThrow('Duplicate L10n key property: DuplicateKey');
+    const result = defineL10n(resource);
+
+    expect(result.Proto).toBe('__proto__');
+  });
+
+  it('given keys that collapse to the same property, when L10n is defined, then it throws', () => {
+    const resource = defineL10nResource({ resources: { xx: { duplicate_key: 'First', 'duplicate-key': 'Second' } } });
+
+    expect(() => defineL10n(resource)).toThrow();
   });
 });

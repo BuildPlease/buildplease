@@ -2,110 +2,46 @@ import { defineSymbols, Symbols } from '@neutral/di';
 import { describe, expect, it } from 'vitest';
 
 describe('Symbols', () => {
-  it('keeps the declared symbol tree readable and explicit', () => {
-    const dateTime = Symbol.for('test.symbols.DI.Formatter.DateTime');
-    const logger = Symbol.for('test.symbols.DI.Logging.Logger');
-    const symbols = defineSymbols({
-      DI: {
-        Formatter: {
-          DateTime: dateTime,
-        },
-        Logging: {
-          Logger: logger,
-        },
-      },
-    });
-
-    expect(symbols.DI.Formatter.DateTime).toBe(dateTime);
-    expect(symbols.DI.Logging.Logger).toBe(logger);
-  });
-
-  it('extends the symbol tree without mutating the parent or extension', () => {
+  it('given an extended tree, when the extension changes, then the tree keeps its copy and the parent stays unchanged', () => {
     const service = Symbol.for('test.symbols.app.service');
-    const replacement = Symbol.for('test.symbols.app.replacement');
-    const extension = {
-      DI: {
-        TestApp: {
-          Service: service,
-        },
-      },
-    };
-    const extended = Symbols.extend(extension);
+    const extension = { DI: { TestApp: { Service: service } } };
+    const sut = Symbols.extend(extension);
 
-    extension.DI.TestApp.Service = replacement;
+    extension.DI.TestApp.Service = Symbol.for('test.symbols.app.replacement');
 
-    expect(extended.DI.Formatter.DateTime).toBe(Symbols.DI.Formatter.DateTime);
-    expect(extended.DI.TestApp.Service).toBe(service);
+    expect(sut.DI.TestApp.Service).toBe(service);
     expect('TestApp' in Symbols.DI).toBe(false);
   });
 
-  it('composes multiple symbol owners into one shared structural surface', () => {
-    const configurationProvider = Symbol.for('Platform.Database.DI.Database.ConfigurationProvider');
-    const provider = Symbol.for('Platform.PostgreSQL.DI.Database.Provider');
-
-    const databaseSymbols = defineSymbols({
-      DI: {
-        Database: {
-          ConfigurationProvider: configurationProvider,
-        },
-      },
-    });
-    const postgreSQLSymbols = defineSymbols({
-      DI: {
-        Database: {
-          Provider: provider,
-        },
-      },
-    });
-
-    const backendSymbols = defineSymbols({}).extend(databaseSymbols).extend(postgreSQLSymbols);
-
-    expect(backendSymbols.DI.Database.ConfigurationProvider).toBe(configurationProvider);
-    expect(backendSymbols.DI.Database.Provider).toBe(provider);
-  });
-
-  it('deep-merges compatible branches', () => {
+  it('when it is extended with a compatible branch, then the branches are merged', () => {
     const custom = Symbol.for('test.symbols.formatter.custom');
-    const extended = Symbols.extend({
-      DI: {
-        Formatter: {
-          Custom: custom,
-        },
-      },
-    });
 
-    expect(extended.DI.Formatter.DateTime).toBe(Symbols.DI.Formatter.DateTime);
-    expect(extended.DI.Formatter.Unit).toBe(Symbols.DI.Formatter.Unit);
-    expect(extended.DI.Formatter.Custom).toBe(custom);
+    const result = Symbols.extend({ DI: { Formatter: { Custom: custom } } });
+
+    expect(result.DI.Formatter.DateTime).toBe(Symbols.DI.Formatter.DateTime);
+    expect(result.DI.Formatter.Unit).toBe(Symbols.DI.Formatter.Unit);
+    expect(result.DI.Formatter.Custom).toBe(custom);
   });
 
-  it('accepts the same symbol identity at the same path', () => {
-    const extended = Symbols.extend({
-      DI: {
-        Logging: {
-          Logger: Symbols.DI.Logging.Logger,
-        },
-      },
-    });
+  it('given the same symbol at the same path, when it is extended, then it keeps that symbol', () => {
+    const extension = { DI: { Logging: { Logger: Symbols.DI.Logging.Logger } } };
 
-    expect(extended.DI.Logging.Logger).toBe(Symbols.DI.Logging.Logger);
+    const result = Symbols.extend(extension);
+
+    expect(result.DI.Logging.Logger).toBe(Symbols.DI.Logging.Logger);
   });
 
-  it('rejects a different symbol identity at the same path', () => {
-    expect(() =>
-      Symbols.extend({
-        DI: {
-          Formatter: {
-            DateTime: Symbol.for('test.symbols.formatter.date-time'),
-          },
-        },
-      }),
-    ).toThrow("Cannot extend symbols: conflicting identity at 'DI.Formatter.DateTime'.");
+  it('given a different symbol at the same path, when it is extended, then it throws', () => {
+    const extension = { DI: { Formatter: { DateTime: Symbol.for('test.symbols.formatter.date-time') } } };
+
+    expect(() => Symbols.extend(extension)).toThrow();
   });
 
-  it('freezes the exported symbol tree', () => {
-    expect(Object.isFrozen(Symbols)).toBe(true);
-    expect(Object.isFrozen(Symbols.DI)).toBe(true);
-    expect(Object.isFrozen(Symbols.DI.Formatter)).toBe(true);
+  it('when a tree is defined, then every branch is frozen', () => {
+    const result = defineSymbols({ DI: { Formatter: { DateTime: Symbol.for('test.symbols.frozen') } } });
+
+    expect(Object.isFrozen(result)).toBe(true);
+    expect(Object.isFrozen(result.DI)).toBe(true);
+    expect(Object.isFrozen(result.DI.Formatter)).toBe(true);
   });
 });

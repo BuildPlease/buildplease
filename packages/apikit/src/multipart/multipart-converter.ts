@@ -1,29 +1,34 @@
 import type { FastifyRequest } from 'fastify';
 
-/**
- * @description File part of a multipart request.
- */
-export interface MultipartFile {
-  readonly fieldName: string;
-  readonly fileName: string;
-  readonly mimeType: string;
-  readonly content: Buffer;
-}
+import type { MultipartFields } from '@/multipart/multipart-fields';
+import type { MultipartFile } from '@/multipart/multipart-file';
 
 /**
- * @description Text fields and files of a multipart request, by field name.
+ * @description Reads one file while it arrives. `fields` holds the text fields sent before the file.
  */
-export interface MultipartBody {
-  readonly fields: Readonly<Record<string, string>>;
-  readonly files: Readonly<Record<string, MultipartFile>>;
+export type MultipartFileReader<TFile> = (file: MultipartFile, fields: MultipartFields) => Promise<TFile>;
+
+/**
+ * @description One reader per allowed file field.
+ */
+export type MultipartFileReaders<TFiles> = { readonly [Name in keyof TFiles]: MultipartFileReader<TFiles[Name]> };
+
+export interface MultipartBody<TFiles> {
+  readonly fields: MultipartFields;
+  readonly files: Partial<TFiles>;
 }
 
 export interface MultipartConverter {
   /**
-   * @description Reads the text fields and files of a multipart request.
+   * @description Reads a multipart request. Text fields come back by name; each file goes to the reader of its field while it arrives.
    * @param request - Multipart request.
-   * @returns The text fields and files of the request.
-   * @throws ApiError `Validation.BAD_REQUEST` when a field name repeats or a field is not text.
+   * @param readers - One reader per allowed file field.
+   * @returns The text fields and what the readers returned.
+   * @throws ApiError `Validation.BAD_REQUEST` when the request is not multipart.
+   * @throws ApiError `Validation.INVALID_PROPERTIES` when a field repeats, exceeds the field size limit or is not text, or a file has no reader.
    */
-  convert(request: FastifyRequest): Promise<MultipartBody>;
+  convert<TFiles extends object>(
+    request: FastifyRequest,
+    readers: MultipartFileReaders<TFiles>,
+  ): Promise<MultipartBody<TFiles>>;
 }

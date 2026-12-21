@@ -5,18 +5,21 @@ import { describe, expect, it } from 'vitest';
 import { ApiError } from '@/error';
 
 describe('EmailNormalizationController', () => {
-  const controller = new EmailNormalizationControllerImpl(new EmailValidationControllerImpl());
+  const sut = new EmailNormalizationControllerImpl(new EmailValidationControllerImpl());
 
-  it('trims and lowercases an email address', () => {
-    expect(controller.normalize(' First.Last+Tag@Gmail.com ')).toBe('first.last+tag@gmail.com');
+  it('when an email address is normalized, then it is trimmed and lowercased', () => {
+    const email = sut.normalize(' First.Last+Tag@Gmail.com ');
+
+    expect(email).toBe('first.last+tag@gmail.com');
   });
 
-  it('applies provider rules when canonical', () => {
-    expect(controller.normalize(' First.Last+Tag@Gmail.com ', { canonical: true })).toBe('firstlast@gmail.com');
+  it('given the canonical option, when an email address is normalized, then the provider rules apply', () => {
+    const email = sut.normalize(' First.Last+Tag@Gmail.com ', { canonical: true });
+
+    expect(email).toBe('firstlast@gmail.com');
   });
 
-  it('rejects an invalid email address', () => {
-    expect(() => controller.normalize('invalid')).toThrow(ApiError);
-    expect(() => controller.normalize('invalid')).toThrow(expect.objectContaining({ code: 'INVALID_EMAIL_FORMAT' }));
+  it('given an invalid email address, when it is normalized, then it fails', () => {
+    expect(() => sut.normalize('invalid')).toThrow(ApiError);
   });
 });

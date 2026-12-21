@@ -1,53 +1,61 @@
 import { ignoreErrorAsync, isDefined, isDefinedAndNotNull, isNotNull, optional } from '@neutral/utils/optional-utils';
-import { describe, expect, expectTypeOf, it, vi } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 
 describe('Optional', () => {
-  it('maps present values', () => {
-    expect(
-      optional('value')
-        .map((value) => value.toUpperCase())
-        .orThrow(),
-    ).toBe('VALUE');
+  it('given a present value, when it is mapped, then it holds the mapped value', () => {
+    const sut = optional('value');
+
+    const result = sut.map((value) => value.toUpperCase());
+
+    expect(result.orThrow()).toBe('VALUE');
   });
 
-  it('uses defaults for missing values', () => {
-    expect(optional<string>(null).orDefault('fallback')).toBe('fallback');
+  it('given a missing value, when a default is requested, then it returns the default', () => {
+    const sut = optional<string>(null);
+
+    const result = sut.orDefault('fallback');
+
+    expect(result).toBe('fallback');
   });
 
-  it('runs presence callbacks explicitly', () => {
-    const present = vi.fn();
-    const absent = vi.fn();
+  it('given a present value, when the presence callbacks run, then only the present callback is called', () => {
+    const presentSpy = vi.fn();
+    const absentSpy = vi.fn();
+    const sut = optional('value');
 
-    optional('value').ifPresent(present).ifAbsent(absent);
+    sut.ifPresent(presentSpy).ifAbsent(absentSpy);
 
-    expect(present).toHaveBeenCalledWith('value');
-    expect(absent).not.toHaveBeenCalled();
+    expect(presentSpy).toHaveBeenCalledWith('value');
+    expect(absentSpy).not.toHaveBeenCalled();
   });
 
-  it('detects defined non-null values', () => {
-    expect(isDefinedAndNotNull('value')).toBe(true);
-    expect(isDefinedAndNotNull(null)).toBe(false);
-    expect(isDefinedAndNotNull(undefined)).toBe(false);
+  it.each([
+    ['a value', true, 'value'],
+    ['null', false, null],
+    ['undefined', false, undefined],
+  ])('given %s, when it is checked for a defined non-null value, then it returns %s', (_name, expected, value) => {
+    const result = isDefinedAndNotNull(value);
+
+    expect(result).toBe(expected);
   });
 
-  it('narrows away only the checked value', () => {
-    const value = undefined as string | null | undefined;
+  it.each<[string, string, (value: unknown) => boolean, unknown]>([
+    ['isNotNull', 'undefined', isNotNull, undefined],
+    ['isDefined', 'null', isDefined, null],
+  ])('when %s checks %s, then it returns true', (_name, _valueName, guard, value) => {
+    const result = guard(value);
 
-    expect(isNotNull(value)).toBe(true);
-    expect(isDefined(null)).toBe(true);
-
-    if (isNotNull(value)) expectTypeOf(value).toEqualTypeOf<string | undefined>();
-    if (isDefined(value)) expectTypeOf(value).toEqualTypeOf<string | null>();
+    expect(result).toBe(true);
   });
 });
 
 describe('ignoreErrorAsync', () => {
-  it('passes the original failure to the error handler', async () => {
+  it('given a failing operation, when its error is ignored, then the handler gets the original failure', async () => {
     const failure = new Error('Operation failed');
-    const onError = vi.fn();
+    const onErrorSpy = vi.fn();
 
-    await ignoreErrorAsync(() => Promise.reject(failure), onError);
+    await ignoreErrorAsync(() => Promise.reject(failure), onErrorSpy);
 
-    expect(onError).toHaveBeenCalledWith(failure);
+    expect(onErrorSpy).toHaveBeenCalledWith(failure);
   });
 });

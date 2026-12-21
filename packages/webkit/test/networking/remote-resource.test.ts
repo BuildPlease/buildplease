@@ -27,12 +27,16 @@ interface Output {
 
 type Client = (id: string) => Promise<OutputDTO>;
 
-class TestEndpoint implements RemoteEndpoint<Input, InputDTO, Output, OutputDTO, Client> {
-  public inputError?: unknown;
-  public outputError?: unknown;
+interface EndpointFailures {
+  readonly inputError?: unknown;
+  readonly outputError?: unknown;
+}
+
+class EndpointStub implements RemoteEndpoint<Input, InputDTO, Output, OutputDTO, Client> {
+  public constructor(private readonly failures: EndpointFailures = {}) {}
 
   public async convertInput(input: Input): Promise<InputDTO> {
-    if (this.inputError !== undefined) throw this.inputError;
+    if (this.failures.inputError !== undefined) throw this.failures.inputError;
     return { id: input.id };
   }
 
@@ -41,7 +45,7 @@ class TestEndpoint implements RemoteEndpoint<Input, InputDTO, Output, OutputDTO,
   }
 
   public async convertOutput(response: OutputDTO): Promise<Output> {
-    if (this.outputError !== undefined) throw this.outputError;
+    if (this.failures.outputError !== undefined) throw this.failures.outputError;
     return { value: response.value };
   }
 }
@@ -53,48 +57,43 @@ class TestHttpClient extends HttpClient<Client> {
 }
 
 class TestRemoteResource extends RemoteResource<Input, Output, Client> {
-  public constructor(endpoint: TestEndpoint, httpClient: HttpClient<Client>) {
+  public constructor(endpoint: EndpointStub, httpClient: HttpClient<Client>) {
     super(endpoint, httpClient);
   }
 }
 
+const conversionFailureFixture = new Error('conversion failed');
+
 describe('RemoteResource', () => {
-  it('executes endpoint conversion and HTTP request orchestration', async () => {
-    const resource = new TestRemoteResource(new TestEndpoint(), new TestHttpClient());
+  it('when it executes, then it converts the input, sends the request and converts the output', async () => {
+    const sut = new TestRemoteResource(new EndpointStub(), new TestHttpClient());
 
-    await expect(resource.execute({ id: 'account' })).resolves.toEqual({ value: 'account' });
+    const promise = sut.execute({ id: 'account' });
+
+    await expect(promise).resolves.toEqual({ value: 'account' });
   });
 
-  it('converts input conversion failures to ConversionError', async () => {
-    const failure = new Error('bad input');
-    const endpoint = new TestEndpoint();
-    endpoint.inputError = failure;
-    const resource = new TestRemoteResource(endpoint, new TestHttpClient());
+  it.each<[string, EndpointFailures]>([
+    ['input', { inputError: conversionFailureFixture }],
+    ['output', { outputError: conversionFailureFixture }],
+  ])(
+    'given a failing %s conversion, when it executes, then it rejects with a ConversionError caused by the failure',
+    async (_name, failures) => {
+      const sut = new TestRemoteResource(new EndpointStub(failures), new TestHttpClient());
 
-    const promise = resource.execute({ id: 'account' });
+      const promise = sut.execute({ id: 'account' });
 
-    await expect(promise).rejects.toBeInstanceOf(ConversionError);
-    await expect(promise).rejects.toMatchObject({ cause: failure });
-  });
+      await expect(promise).rejects.toThrow(ConversionError);
+      await expect(promise).rejects.toMatchObject({ cause: conversionFailureFixture });
+    },
+  );
 
-  it('keeps a ConversionError of the endpoint unchanged', async () => {
-    const failure = new ConversionError({ field: 'id' });
-    const endpoint = new TestEndpoint();
-    endpoint.inputError = failure;
-    const resource = new TestRemoteResource(endpoint, new TestHttpClient());
+  it('given an endpoint that fails with a ConversionError, when it executes, then it rejects with that error unchanged', async () => {
+    const conversionErrorFixture = new ConversionError({ field: 'id' });
+    const sut = new TestRemoteResource(new EndpointStub({ inputError: conversionErrorFixture }), new TestHttpClient());
 
-    await expect(resource.execute({ id: 'account' })).rejects.toBe(failure);
-  });
+    const promise = sut.execute({ id: 'account' });
 
-  it('converts output conversion failures to ConversionError', async () => {
-    const failure = new Error('bad output');
-    const endpoint = new TestEndpoint();
-    endpoint.outputError = failure;
-    const resource = new TestRemoteResource(endpoint, new TestHttpClient());
-
-    const promise = resource.execute({ id: 'account' });
-
-    await expect(promise).rejects.toBeInstanceOf(ConversionError);
-    await expect(promise).rejects.toMatchObject({ cause: failure });
+    await expect(promise).rejects.toBe(conversionErrorFixture);
   });
 });

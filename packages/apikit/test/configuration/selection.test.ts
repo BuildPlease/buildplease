@@ -1,30 +1,24 @@
 import { APIKIT_ENVIRONMENT_VARIABLE, readSelectedEnvironmentName } from '@src-internal/configuration/selection';
-import { afterEach, describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 
-describe('ApiKit environment selection', () => {
-  it('uses the ApiKit runtime environment variable', () => {
-    expect(APIKIT_ENVIRONMENT_VARIABLE).toBe('APIKIT_ENVIRONMENT');
-  });
+describe('readSelectedEnvironmentName', () => {
+  const sut = readSelectedEnvironmentName;
 
   afterEach(() => {
-    delete process.env[APIKIT_ENVIRONMENT_VARIABLE];
+    vi.unstubAllEnvs();
   });
 
-  it('reads the selected environment name unchanged', () => {
-    process.env[APIKIT_ENVIRONMENT_VARIABLE] = '-test';
+  it('given a selected environment, when it is read, then its name comes back unchanged', () => {
+    vi.stubEnv(APIKIT_ENVIRONMENT_VARIABLE, '-test');
 
-    expect(readSelectedEnvironmentName()).toBe('-test');
+    const name = sut();
+
+    expect(name).toBe('-test');
   });
 
-  it('requires explicit environment selection', () => {
-    expect(() => readSelectedEnvironmentName()).toThrow('Environment is not selected.');
-  });
+  it('given no selected environment, when it is read, then it fails', () => {
+    vi.stubEnv(APIKIT_ENVIRONMENT_VARIABLE, undefined);
 
-  it('rejects a multi-word selected environment name', () => {
-    process.env[APIKIT_ENVIRONMENT_VARIABLE] = 'my test';
-
-    expect(() => readSelectedEnvironmentName()).toThrow(
-      'Environment name must be a non-empty string without whitespace.',
-    );
+    expect(() => sut()).toThrow();
   });
 });

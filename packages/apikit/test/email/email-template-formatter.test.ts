@@ -2,9 +2,11 @@ import { EmailTemplateFormatterImpl } from '@src-internal/email/email-template-f
 import { describe, expect, it } from 'vitest';
 
 describe('EmailTemplateFormatter', () => {
-  it('renders an EJS template with its data', async () => {
-    const formatter = new EmailTemplateFormatterImpl();
+  const sut = new EmailTemplateFormatterImpl();
 
-    await expect(formatter.format('<p><%= name %></p>', { name: '<Ada>' })).resolves.toBe('<p>&lt;Ada&gt;</p>');
+  it('when a template is formatted, then its data is HTML-escaped', async () => {
+    const html = await sut.format('<p><%= name %></p>', { name: '<Ada>' });
+
+    expect(html).toBe('<p>&lt;Ada&gt;</p>');
   });
 });

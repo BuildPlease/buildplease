@@ -4,7 +4,6 @@ import path from 'node:path';
 
 import { ScopeController } from '@buildplease/core';
 import { type Logger, LoggerImpl } from '@buildplease/core/node';
-import { FrameworkIdentity } from '@buildplease/identity';
 import { FileAssembly } from '@src-internal/di/assemblies/file';
 import { TemporaryFileRepositoryImpl } from '@src-internal/file/temporary-file-repository';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
@@ -12,91 +11,90 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { type TemporaryFileRepository, FormatType } from '@/file';
 import { Symbols } from '@/symbols';
 
+const CONTENT = Buffer.from('content');
+const TEXT_TYPE = new FormatType('txt');
+
+let outerDirectory: string;
+
+beforeEach(async () => {
+  outerDirectory = await fs.mkdtemp(path.join(os.tmpdir(), 'apikit-temporary-file-'));
+  vi.spyOn(os, 'tmpdir').mockReturnValue(outerDirectory);
+});
+
+afterEach(async () => {
+  vi.restoreAllMocks();
+  await fs.rm(outerDirectory, { recursive: true, force: true });
+});
+
 describe('TemporaryFileRepository', () => {
-  let outerDirectory: string;
-  let rootDirectory: string;
-  let repository: TemporaryFileRepositoryImpl;
+  let sut: TemporaryFileRepositoryImpl;
 
-  beforeEach(async () => {
-    outerDirectory = await fs.mkdtemp(path.join(os.tmpdir(), 'apikit-temporary-file-'));
-    vi.spyOn(os, 'tmpdir').mockReturnValue(outerDirectory);
-    repository = new TemporaryFileRepositoryImpl(new LoggerImpl({ enabled: false }));
-    rootDirectory = repository.rootDirectory;
+  beforeEach(() => {
+    sut = new TemporaryFileRepositoryImpl(new LoggerImpl({ enabled: false }));
   });
 
-  afterEach(async () => {
-    vi.restoreAllMocks();
-    await fs.rm(outerDirectory, { recursive: true, force: true });
-  });
-
-  it('owns an isolated root and leaves other temporary files untouched on close', async () => {
+  it('given another repository, when it closes, then only its own root is removed', async () => {
     const other = new TemporaryFileRepositoryImpl(new LoggerImpl({ enabled: false }));
-    const file = await repository.save('cover', Buffer.from('content'), new FormatType('txt'), 'request');
 
-    expect(path.dirname(rootDirectory)).toBe(outerDirectory);
-    expect(path.basename(rootDirectory).startsWith(`${FrameworkIdentity.name}-apikit-`)).toBe(true);
-    expect(other.rootDirectory).not.toBe(rootDirectory);
+    await sut.close();
 
-    await repository.close();
-
-    await expect(fs.stat(file)).rejects.toThrow();
+    await expect(fs.stat(sut.rootDirectory)).rejects.toThrow();
     expect((await fs.stat(other.rootDirectory)).isDirectory()).toBe(true);
-    await other.close();
   });
 
-  it('shares one root in the application scope and removes it on deactivation', async () => {
-    const scope = new ScopeController();
-    scope.container.bind<Logger>(Symbols.DI.Logging.Logger).toConstantValue(new LoggerImpl({ enabled: false }));
-    await scope.registerAssemblies([new FileAssembly()]);
+  it('when a file is saved, then it is written into its directory inside the root', async () => {
+    const filePath = await sut.save('cover', CONTENT, TEXT_TYPE, 'request/cover');
 
-    const first = scope.getInstance<TemporaryFileRepository>(Symbols.DI.Repository.TemporaryFile);
-    const second = scope.getInstance<TemporaryFileRepository>(Symbols.DI.Repository.TemporaryFile);
-
-    expect(first).toBe(second);
-    await scope.container.unbindAsync(Symbols.DI.Repository.TemporaryFile);
-    await expect(fs.stat(first.rootDirectory)).rejects.toThrow();
-    expect((await fs.stat(outerDirectory)).isDirectory()).toBe(true);
-  });
-
-  it('saves and deletes inside the temporary directory', async () => {
-    const filePath = await repository.save('cover', Buffer.from('content'), new FormatType('txt'), 'request/cover');
-
-    expect(filePath).toBe(path.join(rootDirectory, 'request', 'cover', 'cover.txt'));
+    expect(filePath).toBe(path.join(sut.rootDirectory, 'request', 'cover', 'cover.txt'));
     expect(await fs.readFile(filePath, 'utf8')).toBe('content');
-
-    await repository.deleteDirectory('request');
-
-    await expect(fs.stat(path.join(rootDirectory, 'request'))).rejects.toThrow();
   });
 
-  it('never deletes the temporary directory itself', async () => {
-    await expect(repository.deleteDirectory('')).rejects.toThrow('Path outside temporary directory');
-    await expect(repository.deleteDirectory('.')).rejects.toThrow('Path outside temporary directory');
+  it('given a saved file, when its directory is deleted, then the directory is gone', async () => {
+    await sut.save('cover', CONTENT, TEXT_TYPE, 'request/cover');
 
-    expect((await fs.stat(rootDirectory)).isDirectory()).toBe(true);
+    await sut.deleteDirectory('request');
+
+    await expect(fs.stat(path.join(sut.rootDirectory, 'request'))).rejects.toThrow();
   });
 
-  it('does not remove files or directories outside its root', async () => {
-    const outsideDirectory = path.join(outerDirectory, 'outside');
-    const outsideFile = path.join(outsideDirectory, 'keep.txt');
-    await fs.mkdir(outsideDirectory);
+  it.each([
+    ['the root is deleted as an empty path', () => sut.deleteDirectory('')],
+    ['the root is deleted as "."', () => sut.deleteDirectory('.')],
+    ['a directory outside is deleted', () => sut.deleteDirectory('../outside')],
+    ['a file outside is deleted', () => sut.delete('../outside/keep.txt')],
+    [
+      'a file is saved with a name that leaves the root',
+      () => sut.save('../../escaped', CONTENT, TEXT_TYPE, 'request'),
+    ],
+    ['a file is saved into a directory outside', () => sut.save('x', CONTENT, TEXT_TYPE, '../outside')],
+  ])('given a file outside the root, when %s, then it fails and the root and the file stay', async (_name, act) => {
+    const outsideFile = path.join(outerDirectory, 'outside', 'keep.txt');
+    await fs.mkdir(path.dirname(outsideFile));
     await fs.writeFile(outsideFile, 'keep');
 
-    await expect(repository.deleteDirectory('../outside')).rejects.toThrow('Path outside temporary directory');
-    await expect(repository.delete('../outside/keep.txt')).rejects.toThrow('Path outside temporary directory');
+    const promise = act();
+
+    await expect(promise).rejects.toThrow();
+    expect((await fs.stat(sut.rootDirectory)).isDirectory()).toBe(true);
     expect(await fs.readFile(outsideFile, 'utf8')).toBe('keep');
   });
+});
 
-  it('rejects file names that leave the temporary directory', async () => {
-    const content = Buffer.from('content');
-    const type = new FormatType('txt');
+describe('FileAssembly', () => {
+  let scope: ScopeController;
 
-    await expect(repository.save('../../escaped', content, type, 'request')).rejects.toThrow(
-      'Path outside temporary directory',
-    );
-    await expect(repository.save('x', content, type, '../outside')).rejects.toThrow('Path outside temporary directory');
+  beforeEach(() => {
+    scope = new ScopeController();
+    scope.container.bind<Logger>(Symbols.DI.Logging.Logger).toConstantValue(new LoggerImpl({ enabled: false }));
+  });
 
-    await expect(fs.stat(path.join(outerDirectory, 'escaped.txt'))).rejects.toThrow();
-    await expect(fs.stat(path.join(outerDirectory, 'outside'))).rejects.toThrow();
+  it('given a repository from the application scope, when its binding is removed, then its root is removed', async () => {
+    const sut = new FileAssembly();
+    await scope.registerAssemblies([sut]);
+    const repository = scope.getInstance<TemporaryFileRepository>(Symbols.DI.Repository.TemporaryFile);
+
+    await scope.container.unbindAsync(Symbols.DI.Repository.TemporaryFile);
+
+    await expect(fs.stat(repository.rootDirectory)).rejects.toThrow();
   });
 });

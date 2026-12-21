@@ -2,16 +2,25 @@ import { LocalizableText } from '@neutral/l10n/localizable-text';
 import { describe, expect, it } from 'vitest';
 
 describe('LocalizableText', () => {
-  it('reads its own values only and keeps a frozen copy', () => {
+  it.each([
+    ['an own value', 'Restaurant', 'en'],
+    ['an empty value', null, 'sk'],
+    ['an inherited property', null, 'constructor'],
+  ])('given %s, when it is localized, then it returns %s', (_name, expected, language) => {
+    const sut = new LocalizableText({ en: 'Restaurant', sk: '' });
+
+    const result = sut.getLocalized(language);
+
+    expect(result).toBe(expected);
+  });
+
+  it('given a text, when its input changes, then it keeps a frozen copy of the input', () => {
     const input = { en: 'Restaurant', sk: '' };
-    const text = new LocalizableText(input);
+    const sut = new LocalizableText(input);
 
     input.en = 'Changed';
 
-    expect(text.getLocalized('en')).toBe('Restaurant');
-    expect(text.getLocalized('sk')).toBeNull();
-    expect(text.getLocalized('constructor')).toBeNull();
-    expect(Object.isFrozen(text.values)).toBe(true);
-    expect(JSON.stringify(text)).toBe('{"en":"Restaurant","sk":""}');
+    expect(JSON.stringify(sut)).toBe('{"en":"Restaurant","sk":""}');
+    expect(Object.isFrozen(sut.values)).toBe(true);
   });
 });

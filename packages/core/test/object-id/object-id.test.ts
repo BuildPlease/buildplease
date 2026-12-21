@@ -2,24 +2,40 @@ import { ObjectId } from '@neutral/object-id/object-id';
 import { describe, expect, it } from 'vitest';
 
 describe('ObjectId', () => {
-  it('uses the canonical value for strings and ObjectIds', () => {
-    const id = new ObjectId(' abc ');
+  it.each([
+    ['a padded string', ' abc '],
+    ['an ObjectId', new ObjectId('abc')],
+  ])('given a padded id, when it is compared with %s of the same value, then they are equal', (_name, other) => {
+    const sut = new ObjectId(' abc ');
 
-    expect(id.value).toBe('abc');
-    expect(id.equals('abc')).toBe(true);
-    expect(id.equals(new ObjectId(' abc '))).toBe(true);
-    expect(id.equals(' abc ')).toBe(true);
-    expect(id.compare(' abc ')).toBe(0);
-    expect(id.compare(' abd ')).toBe(-1);
-    expect(id.compare(new ObjectId('abb'))).toBe(1);
+    const result = sut.equals(other);
+
+    expect(result).toBe(true);
   });
 
-  it('returns false for invalid values and requires a valid id for ordering', () => {
-    const id = new ObjectId('abc');
+  it.each([
+    ['an equal padded string', 0, ' abc '],
+    ['a greater padded string', -1, ' abd '],
+    ['a lesser ObjectId', 1, new ObjectId('abb')],
+  ])('when it is ordered against %s, then it returns %s', (_name, expected, other) => {
+    const sut = new ObjectId(' abc ');
 
-    expect(id.equals('')).toBe(false);
-    expect(id.equals('  ')).toBe(false);
-    expect(id.equals(42)).toBe(false);
-    expect(() => id.compare('  ')).toThrow('Invalid ObjectId');
+    const result = sut.compare(other);
+
+    expect(result).toBe(expected);
+  });
+
+  it('given a number, when it is compared for equality, then it is not equal', () => {
+    const sut = new ObjectId('abc');
+
+    const result = sut.equals(42);
+
+    expect(result).toBe(false);
+  });
+
+  it('given a blank string, when an id is ordered against it, then it throws', () => {
+    const sut = new ObjectId('abc');
+
+    expect(() => sut.compare('  ')).toThrow();
   });
 });

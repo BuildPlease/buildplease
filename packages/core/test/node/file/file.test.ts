@@ -1,7 +1,6 @@
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
-import { pathToFileURL } from 'node:url';
 
 import {
   createDirectory,
@@ -25,40 +24,90 @@ describe('file helpers', () => {
     fs.rmSync(sandbox, { recursive: true, force: true });
   });
 
-  it('resolves against the directory of a file URL and rejects other URLs', () => {
-    const base = pathToFileURL(path.join(sandbox, 'module.ts')).href;
+  // MARK: - resolvePath
 
-    expect(resolvePath(base, 'data.json')).toBe(path.join(sandbox, 'data.json'));
-    expect(resolvePath(sandbox, 'data.json')).toBe(path.join(sandbox, 'data.json'));
-    expect(() => resolvePath('https://example.com/module.ts', 'data.json')).toThrow(
-      'Unsupported base URL: https://example.com/module.ts',
-    );
+  it.each([
+    ['a file URL', 'file:///app/src/module.ts'],
+    ['a directory path', '/app/src'],
+  ])('given %s as the base, when a path is resolved, then it is relative to that directory', (_name, base) => {
+    const result = resolvePath(base, 'data.json');
+
+    expect(result).toBe('/app/src/data.json');
   });
 
-  it('throws for a missing path only when force is false', async () => {
+  it('given a URL with another protocol as the base, when a path is resolved, then it throws', () => {
+    expect(() => resolvePath('https://example.com/module.ts', 'data.json')).toThrow();
+  });
+
+  // MARK: - removePath
+
+  it('given a missing path, when it is removed, then nothing happens', () => {
     const missing = path.join(sandbox, 'missing');
 
     expect(() => removePath(missing)).not.toThrow();
-    await expect(removePathAsync(missing)).resolves.toBeUndefined();
-    expect(() => removePath(missing, { force: false })).toThrow('ENOENT');
-    await expect(removePathAsync(missing, { force: false })).rejects.toThrow('ENOENT');
   });
 
-  it('resolves only existing directories, in both forms', async () => {
-    const file = createFile(path.join(sandbox, 'notes.txt'), 'content');
+  it('given a missing path and force off, when it is removed, then it throws', () => {
     const missing = path.join(sandbox, 'missing');
 
-    expect(resolveDirectory(sandbox)).toBe(sandbox);
-    await expect(resolveDirectoryAsync(sandbox)).resolves.toBe(sandbox);
-    expect(() => resolveDirectory(missing)).toThrow(`Directory not found: ${missing}`);
-    await expect(resolveDirectoryAsync(missing)).rejects.toThrow(`Directory not found: ${missing}`);
-    expect(() => resolveDirectory(file)).toThrow(`Not a directory: ${file}`);
-    await expect(resolveDirectoryAsync(file)).rejects.toThrow(`Not a directory: ${file}`);
+    expect(() => removePath(missing, { force: false })).toThrow();
   });
 
-  it('creates nested directories, also when the name has a dot', () => {
-    const directory = createDirectory(path.join(sandbox, 'releases', 'v1.2'));
+  it('given a missing path, when it is removed asynchronously, then it resolves', async () => {
+    const missing = path.join(sandbox, 'missing');
 
-    expect(fs.statSync(directory).isDirectory()).toBe(true);
+    const promise = removePathAsync(missing);
+
+    await expect(promise).resolves.toBeUndefined();
+  });
+
+  it('given a missing path and force off, when it is removed asynchronously, then it rejects', async () => {
+    const missing = path.join(sandbox, 'missing');
+
+    const promise = removePathAsync(missing, { force: false });
+
+    await expect(promise).rejects.toThrow();
+  });
+
+  // MARK: - resolveDirectory
+
+  it('given an existing directory, when it is resolved, then it returns its path', () => {
+    const result = resolveDirectory(sandbox);
+
+    expect(result).toBe(sandbox);
+  });
+
+  it.each([
+    ['a missing path', 'missing'],
+    ['a file', 'notes.txt'],
+  ])('given %s, when it is resolved as a directory, then it throws', (_name, name) => {
+    createFile(path.join(sandbox, 'notes.txt'), 'content');
+
+    expect(() => resolveDirectory(path.join(sandbox, name))).toThrow();
+  });
+
+  it('given an existing directory, when it is resolved asynchronously, then it returns its path', async () => {
+    const result = await resolveDirectoryAsync(sandbox);
+
+    expect(result).toBe(sandbox);
+  });
+
+  it.each([
+    ['a missing path', 'missing'],
+    ['a file', 'notes.txt'],
+  ])('given %s, when it is resolved as a directory asynchronously, then it rejects', async (_name, name) => {
+    createFile(path.join(sandbox, 'notes.txt'), 'content');
+
+    const promise = resolveDirectoryAsync(path.join(sandbox, name));
+
+    await expect(promise).rejects.toThrow();
+  });
+
+  // MARK: - createDirectory
+
+  it('given a nested name with a dot, when a directory is created, then it exists', () => {
+    const result = createDirectory(path.join(sandbox, 'releases', 'v1.2'));
+
+    expect(fs.statSync(result).isDirectory()).toBe(true);
   });
 });

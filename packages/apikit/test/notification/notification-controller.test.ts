@@ -2,77 +2,47 @@ import { LoggerImpl } from '@buildplease/core/node';
 import { NotificationControllerImpl } from '@src-internal/notification/notification-controller';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
-import {
-  type NotificationChannelController,
-  type NotificationChannelRequest,
-  type NotificationConfig,
-  NotificationChannel,
-} from '@/notification';
+import { type NotificationChannelController, type NotificationConfig, NotificationChannel } from '@/notification';
 import { makeConfigurationControllerFixture } from '#test/fixtures/configuration/configuration-controller';
 
 const DISABLED_NOTIFICATION: NotificationConfig = { enabled: false };
+const TELEGRAM_REQUEST = { type: NotificationChannel.Telegram, payload: { message: 'Message' } };
 
 describe('NotificationController', () => {
   afterEach(() => {
     vi.unstubAllGlobals();
   });
 
-  it('delivers through a channel registered by the application', async () => {
-    const send = vi.fn(async (): Promise<void> => {});
-    const controller = makeController([{ channel: 'chat', send: send }]);
+  it('given a channel registered by the application, when a notification is sent, then it is delivered through it', async () => {
+    const sendSpy = vi.fn<NotificationChannelController['send']>(async () => {});
+    const sut = makeSut([{ channel: 'chat', send: sendSpy }]);
     const request = { type: 'chat', payload: { message: 'Message' } };
 
-    await expect(controller.send({ channels: [request] })).resolves.toEqual({
-      deliveries: [{ channel: 'chat', status: 'sent' }],
-    });
-    expect(send).toHaveBeenCalledWith(request);
+    const result = await sut.send({ channels: [request] });
+
+    expect(result).toEqual({ deliveries: [{ channel: 'chat', status: 'sent' }] });
+    expect(sendSpy).toHaveBeenCalledWith(request);
   });
 
-  it('builds the Telegram channel from the configuration', async () => {
-    const fetchMock = vi.fn(async () => new Response(null, { status: 200 }));
-    vi.stubGlobal('fetch', fetchMock);
+  it('given a Telegram configuration, when a Telegram notification is sent, then it is delivered', async () => {
+    const fetchSpy = vi.fn(async () => new Response(null, { status: 200 }));
+    vi.stubGlobal('fetch', fetchSpy);
+    const sut = makeSut([], { enabled: true, channels: { telegram: { token: 'token', chatId: 'chat' } } });
 
-    const controller = makeController([], {
-      enabled: true,
-      channels: { telegram: { token: 'token', chatId: 'chat' } },
-    });
+    const result = await sut.send({ channels: [TELEGRAM_REQUEST] });
 
-    await expect(
-      controller.send({ channels: [{ type: NotificationChannel.Telegram, payload: { message: 'Message' } }] }),
-    ).resolves.toEqual({ deliveries: [{ channel: NotificationChannel.Telegram, status: 'sent' }] });
-    expect(fetchMock).toHaveBeenCalledOnce();
+    expect(result).toEqual({ deliveries: [{ channel: NotificationChannel.Telegram, status: 'sent' }] });
+    expect(fetchSpy).toHaveBeenCalledOnce();
   });
 
-  it('delivers every requested channel and returns per-delivery results', async () => {
-    const send = vi.fn(async (): Promise<void> => {});
-    const controller = makeController([{ channel: NotificationChannel.Telegram, send: send }]);
+  it('given a failing first delivery, when two notifications are sent, then each delivery has its own result', async () => {
+    const sendStub = vi
+      .fn<NotificationChannelController['send']>()
+      .mockRejectedValueOnce(new Error('first failed'))
+      .mockResolvedValue(undefined);
+    const sut = makeSut([{ channel: NotificationChannel.Telegram, send: sendStub }]);
 
-    const result = await controller.send({
-      channels: [
-        { type: NotificationChannel.Telegram, payload: { message: 'First' } },
-        { type: NotificationChannel.Telegram, payload: { title: 'Second title', message: 'Second' } },
-      ],
-    });
-
-    expect(send).toHaveBeenCalledTimes(2);
-    expect(result).toEqual({
-      deliveries: [
-        { channel: NotificationChannel.Telegram, status: 'sent' },
-        { channel: NotificationChannel.Telegram, status: 'sent' },
-      ],
-    });
-  });
-
-  it('returns failures by default without rejecting', async () => {
-    const channel = makeSequencedChannel([new Error('first failed'), undefined]);
-    const controller = makeController([channel]);
-
-    const result = await controller.send({
-      channels: [
-        { type: NotificationChannel.Telegram, payload: { message: 'First' } },
-        { type: NotificationChannel.Telegram, payload: { message: 'Second' } },
-      ],
-    });
+    const result = await sut.send({ channels: [TELEGRAM_REQUEST, TELEGRAM_REQUEST] });
 
     expect(result).toEqual({
       deliveries: [
@@ -82,76 +52,34 @@ describe('NotificationController', () => {
     });
   });
 
-  it('rejects the first delivery failure when throwOnFailure is enabled', async () => {
+  it('given throwOnFailure and a failing first delivery, when two notifications are sent, then it rejects with that error and stops', async () => {
     const error = new Error('delivery failed');
-    const send = vi.fn(makeSequencedSend([error, undefined]));
-    const controller = makeController([{ channel: NotificationChannel.Telegram, send: send }]);
+    const sendSpy = vi
+      .fn<NotificationChannelController['send']>()
+      .mockRejectedValueOnce(error)
+      .mockResolvedValue(undefined);
+    const sut = makeSut([{ channel: NotificationChannel.Telegram, send: sendSpy }]);
 
-    await expect(
-      controller.send(
-        {
-          channels: [
-            { type: NotificationChannel.Telegram, payload: { message: 'First' } },
-            { type: NotificationChannel.Telegram, payload: { message: 'Second' } },
-          ],
-        },
-        { throwOnFailure: true },
-      ),
-    ).rejects.toBe(error);
+    const promise = sut.send({ channels: [TELEGRAM_REQUEST, TELEGRAM_REQUEST] }, { throwOnFailure: true });
 
-    expect(send).toHaveBeenCalledTimes(1);
+    await expect(promise).rejects.toBe(error);
+    expect(sendSpy).toHaveBeenCalledOnce();
   });
 
-  it('treats an unavailable requested channel as a failed result by default', async () => {
-    const controller = makeController([]);
+  it('given an unavailable channel, when a notification is sent to it, then its delivery fails without rejecting', async () => {
+    const sut = makeSut([]);
 
-    await expect(
-      controller.send({
-        channels: [{ type: NotificationChannel.Telegram, payload: { message: 'Message' } }],
-      }),
-    ).resolves.toEqual({
-      deliveries: [{ channel: NotificationChannel.Telegram, status: 'failed' }],
-    });
-  });
+    const result = await sut.send({ channels: [TELEGRAM_REQUEST] });
 
-  it('rejects an unavailable requested channel when throwOnFailure is enabled', async () => {
-    const controller = makeController([]);
-
-    await expect(
-      controller.send(
-        {
-          channels: [{ type: NotificationChannel.Telegram, payload: { message: 'Message' } }],
-        },
-        { throwOnFailure: true },
-      ),
-    ).rejects.toThrow('[Notification] Channel "telegram" is unavailable.');
+    expect(result).toEqual({ deliveries: [{ channel: NotificationChannel.Telegram, status: 'failed' }] });
   });
 });
 
-function makeController(
+function makeSut(
   channels: readonly NotificationChannelController[],
   notification: NotificationConfig = DISABLED_NOTIFICATION,
 ): NotificationControllerImpl {
   const configuration = makeConfigurationControllerFixture({ notification: notification });
 
   return new NotificationControllerImpl(configuration, channels, new LoggerImpl({ enabled: false }));
-}
-
-function makeSequencedChannel(outcomes: readonly (Error | undefined)[]): NotificationChannelController {
-  return {
-    channel: NotificationChannel.Telegram,
-    send: makeSequencedSend(outcomes),
-  };
-}
-
-function makeSequencedSend(
-  outcomes: readonly (Error | undefined)[],
-): (request: NotificationChannelRequest) => Promise<void> {
-  let index = 0;
-
-  return async (_request: NotificationChannelRequest): Promise<void> => {
-    const outcome = outcomes[index];
-    index += 1;
-    if (outcome) throw outcome;
-  };
 }

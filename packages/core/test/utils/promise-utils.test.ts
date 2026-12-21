@@ -1,24 +1,26 @@
 import { delay } from '@neutral/utils/promise-utils';
-import { describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
-describe('promise utils', () => {
-  it('delays by the requested duration', async () => {
+describe('delay', () => {
+  beforeEach(() => {
     vi.useFakeTimers();
+  });
 
-    try {
-      const promise = delay(250);
-      let completed = false;
-      promise.then(() => {
-        completed = true;
-      });
+  afterEach(() => {
+    vi.useRealTimers();
+  });
 
-      await vi.advanceTimersByTimeAsync(249);
-      expect(completed).toBe(false);
+  it.each([
+    [249, false],
+    [250, true],
+  ])('given a 250 ms delay, when %s ms pass, then resolved is %s', async (elapsedMs, expected) => {
+    let resolved = false;
+    void delay(250).then(() => {
+      resolved = true;
+    });
 
-      await vi.advanceTimersByTimeAsync(1);
-      expect(completed).toBe(true);
-    } finally {
-      vi.useRealTimers();
-    }
+    await vi.advanceTimersByTimeAsync(elapsedMs);
+
+    expect(resolved).toBe(expected);
   });
 });

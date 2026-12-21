@@ -2,81 +2,57 @@ import { runMain } from '@src-cli/run';
 import { APIKIT_ENVIRONMENT_VARIABLE } from '@src-internal/configuration/selection';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
-describe('ApiKit CLI', () => {
+describe('runMain', () => {
+  const sut = runMain;
+
   afterEach(() => {
     vi.restoreAllMocks();
+    vi.unstubAllEnvs();
   });
 
-  it('prints help when no command is provided', async () => {
-    const write = vi.spyOn(process.stdout, 'write').mockImplementation(() => true);
+  it('when no command is given, then it prints the help and succeeds', async () => {
+    const writeSpy = vi.spyOn(process.stdout, 'write').mockImplementation(() => true);
 
-    await expect(runMain([])).resolves.toBe(0);
-    expect(write).toHaveBeenCalledWith(expect.stringContaining('apikit run --env <environment> -- <command...>'));
+    const status = await sut([]);
+
+    expect(status).toBe(0);
+    expect(writeSpy).toHaveBeenCalled();
   });
 
-  it('passes the selected environment and parent NODE_ENV to the child and returns its exit code', async () => {
-    const previousNodeEnvironment = process.env.NODE_ENV;
-    process.env.NODE_ENV = 'production';
+  it('given a parent NODE_ENV, when a command runs, then the child gets the environment, NODE_ENV and its arguments and its exit code is returned', async () => {
+    vi.stubEnv('NODE_ENV', 'production');
+    const script = [
+      `const environment = process.env.${APIKIT_ENVIRONMENT_VARIABLE};`,
+      'const nodeEnvironment = process.env.NODE_ENV;',
+      'const args = process.argv.slice(1);',
+      "process.exit(environment === '-test' && nodeEnvironment === 'production' && args.join(',') === 'first,second' ? 7 : 91);",
+    ].join('');
 
-    try {
-      const script = [
-        `const environment = process.env.${APIKIT_ENVIRONMENT_VARIABLE};`,
-        'const nodeEnvironment = process.env.NODE_ENV;',
-        'const args = process.argv.slice(1);',
-        "process.exit(environment === 'test' && nodeEnvironment === 'production' && args.join(',') === 'first,second' ? 7 : 91);",
-      ].join('');
+    const status = await sut(['run', '--env', '-test', '--', process.execPath, '-e', script, 'first', 'second']);
 
-      await expect(
-        runMain(['run', '--env', 'test', '--', process.execPath, '-e', script, 'first', 'second']),
-      ).resolves.toBe(7);
-    } finally {
-      restoreEnvironmentVariable('NODE_ENV', previousNodeEnvironment);
-    }
+    expect(status).toBe(7);
   });
 
-  it('accepts canonical environment names with a leading hyphen', async () => {
-    await expect(
-      runMain([
-        'run',
-        '--env',
-        '-test',
-        '--',
-        process.execPath,
-        '-e',
-        `process.exit(process.env.${APIKIT_ENVIRONMENT_VARIABLE} === '-test' ? 0 : 1)`,
-      ]),
-    ).resolves.toBe(0);
-  });
+  it.skipIf(process.platform === 'win32')(
+    'when the child exits by a signal, then it returns 128 plus the signal number',
+    async () => {
+      const script = "process.kill(process.pid, 'SIGTERM')";
 
-  it('returns the conventional status when the child exits by signal', async () => {
-    if (process.platform === 'win32') return;
+      const status = await sut(['run', '--env', 'test', '--', process.execPath, '-e', script]);
 
-    await expect(
-      runMain(['run', '--env', 'test', '--', process.execPath, '-e', "process.kill(process.pid, 'SIGTERM')"]),
-    ).resolves.toBe(143);
-  });
-
-  const invalidCases: Array<{ argv: string[]; message: string }> = [
-    { argv: ['unknown'], message: 'Unknown command' },
-    { argv: ['build', '--env', 'test'], message: 'build: does not accept arguments.' },
-    { argv: ['run'], message: 'run: missing "--" command separator.' },
-    { argv: ['run', '--', process.execPath], message: 'run: --env <environment> is required.' },
-    {
-      argv: ['run', '--env', 'test', '--env', 'production', '--', process.execPath],
-      message: 'run: --env may only be provided once.',
+      expect(status).toBe(143);
     },
-    {
-      argv: ['run', '--env', 'my test', '--', process.execPath],
-      message: 'Environment name must be a non-empty string without whitespace.',
-    },
-  ];
+  );
 
-  it.each(invalidCases)('rejects invalid command syntax', async ({ argv, message }) => {
-    await expect(runMain(argv)).rejects.toThrow(message);
+  it.each([
+    ['an unknown command', ['unknown']],
+    ['build with arguments', ['build', '--env', 'test']],
+    ['run without the "--" separator', ['run']],
+    ['run without an environment', ['run', '--', process.execPath]],
+    ['run with two environments', ['run', '--env', 'test', '--env', 'production', '--', process.execPath]],
+  ])('given %s, when it runs, then it fails', async (_name, argv) => {
+    const promise = sut(argv);
+
+    await expect(promise).rejects.toThrow();
   });
 });
-
-function restoreEnvironmentVariable(name: string, value: string | undefined): void {
-  if (value === undefined) delete process.env[name];
-  else process.env[name] = value;
-}

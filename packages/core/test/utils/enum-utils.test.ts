@@ -12,18 +12,30 @@ enum RetryMode {
 }
 
 describe('mapToEnum', () => {
-  it('maps string enum keys and values', () => {
-    expect(mapToEnum(' info ', LogLevel)).toBe(LogLevel.Info);
-    expect(mapToEnum('WARN', LogLevel)).toBe(LogLevel.Warn);
+  it.each([
+    ['a padded value', LogLevel.Info, ' info '],
+    ['an uppercase key', LogLevel.Warn, 'WARN'],
+  ])('given %s, when it is mapped to a string enum, then it returns %s', (_name, expected, input) => {
+    const result = mapToEnum(input, LogLevel);
+
+    expect(result).toBe(expected);
   });
 
-  it('maps numeric enum keys and values', () => {
-    expect(mapToEnum('safe', RetryMode)).toBe(RetryMode.Safe);
-    expect(mapToEnum(0, RetryMode)).toBe(RetryMode.None);
+  it.each([
+    ['a lowercase key', RetryMode.Safe, 'safe'],
+    ['a number value', RetryMode.None, 0],
+  ])('given %s, when it is mapped to a numeric enum, then it returns %s', (_name, expected, input) => {
+    const result = mapToEnum(input, RetryMode);
+
+    expect(result).toBe(expected);
   });
 
-  it('returns null for unsupported values', () => {
-    expect(mapToEnum('missing', LogLevel)).toBeNull();
-    expect(mapToEnum({}, LogLevel)).toBeNull();
+  it.each([
+    ['an unknown string', 'missing'],
+    ['an object', {}],
+  ])('given %s, when it is mapped to an enum, then it returns null', (_name, input) => {
+    const result = mapToEnum(input, LogLevel);
+
+    expect(result).toBeNull();
   });
 });

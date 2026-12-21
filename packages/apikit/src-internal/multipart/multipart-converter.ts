@@ -1,57 +1,42 @@
-import type { MultipartFile as FastifyMultipartFile, Multipart, MultipartValue } from '@fastify/multipart';
+import { FastifyMultipartSource } from '@src-internal/multipart/fastify-multipart-source';
 import type { FastifyRequest } from 'fastify';
-import { injectable } from 'inversify';
+import { inject, injectable } from 'inversify';
 
-import { ApiErrorFactory } from '@/error';
-import type { MultipartBody, MultipartConverter, MultipartFile } from '@/multipart';
+import type { ConfigurationController } from '@/configuration';
+import type {
+  MultipartBody,
+  MultipartController,
+  MultipartConverter,
+  MultipartFileReaders,
+  MultipartPart,
+} from '@/multipart';
+import { Symbols } from '@/symbols';
 
 @injectable()
 export class MultipartConverterImpl implements MultipartConverter {
-  public async convert(request: Pick<FastifyRequest, 'parts'>): Promise<MultipartBody> {
-    const fields = new Map<string, string>();
-    const files = new Map<string, MultipartFile>();
+  public constructor(
+    @inject(Symbols.DI.Configuration.Controller)
+    private readonly configuration: ConfigurationController,
+    @inject(Symbols.DI.Multipart.Controller)
+    private readonly controller: MultipartController,
+  ) {}
 
-    for await (const part of request.parts()) {
-      if (fields.has(part.fieldname) || files.has(part.fieldname)) {
-        throw makeRepeatedFieldError(part);
-      }
+  public convert<TFiles extends object>(
+    request: FastifyRequest,
+    readers: MultipartFileReaders<TFiles>,
+  ): Promise<MultipartBody<TFiles>> {
+    return this.controller.read(this.makeParts(request), readers);
+  }
 
-      if (part.type === 'file') {
-        files.set(part.fieldname, await convertFile(part));
-        continue;
-      }
+  // MARK: - Private
 
-      fields.set(part.fieldname, convertField(part));
+  private makeParts(request: FastifyRequest): AsyncIterable<MultipartPart> {
+    const options = this.configuration.multipart.options;
+
+    if ('attachFieldsToBody' in options && options.attachFieldsToBody === true) {
+      return FastifyMultipartSource.body(request);
     }
 
-    return {
-      fields: Object.fromEntries(fields),
-      files: Object.fromEntries(files),
-    };
+    return FastifyMultipartSource.stream(request);
   }
-}
-
-// MARK: - Private
-
-async function convertFile(part: FastifyMultipartFile): Promise<MultipartFile> {
-  return {
-    fieldName: part.fieldname,
-    fileName: part.filename,
-    mimeType: part.mimetype,
-    content: await part.toBuffer(),
-  };
-}
-
-function convertField(part: MultipartValue): string {
-  if (typeof part.value !== 'string') {
-    throw ApiErrorFactory.make('Validation.BAD_REQUEST', { details: `Field "${part.fieldname}" is not text.` });
-  }
-
-  return part.value;
-}
-
-function makeRepeatedFieldError(part: Multipart): Error {
-  if (part.type === 'file') part.file.resume();
-
-  return ApiErrorFactory.make('Validation.BAD_REQUEST', { details: `Field "${part.fieldname}" is repeated.` });
 }

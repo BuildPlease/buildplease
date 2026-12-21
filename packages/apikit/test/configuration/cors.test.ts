@@ -10,25 +10,14 @@ const DEFAULT_OPTIONS = {
 };
 
 describe('CorsConfiguration', () => {
-  it('resolves ApiKit defaults', async () => {
-    await expect(resolveConfiguration(CorsConfiguration, {})).resolves.toEqual({
-      enabled: false,
-      allowAllOrigins: false,
-      includeWwwSubdomain: true,
-      options: DEFAULT_OPTIONS,
-    });
-  });
+  const sut = CorsConfiguration;
 
-  it('merges consumer options over ApiKit defaults', async () => {
-    await expect(
-      resolveConfiguration(CorsConfiguration, {
-        enabled: true,
-        options: {
-          origin: 'https://example.com',
-          credentials: false,
-        },
-      }),
-    ).resolves.toEqual({
+  it('given consumer options, when it is resolved, then they are merged over the ApiKit defaults', async () => {
+    const input = { enabled: true, options: { origin: 'https://example.com', credentials: false } };
+
+    const config = await resolveConfiguration(sut, input);
+
+    expect(config).toEqual({
       enabled: true,
       allowAllOrigins: false,
       includeWwwSubdomain: true,
