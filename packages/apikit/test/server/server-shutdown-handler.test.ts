@@ -1,10 +1,10 @@
 import { LoggerImpl } from '@buildplease/core/node';
-import { makeShutdownHandler } from '@src-internal/server/shutdown';
+import { ServerShutdownHandler } from '@src-internal/server/server-shutdown-handler';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
 const exited = new Error('process.exit');
 
-describe('shutdown', () => {
+describe('ServerShutdownHandler', () => {
   afterEach(() => {
     vi.restoreAllMocks();
   });
@@ -14,10 +14,10 @@ describe('shutdown', () => {
     const exit = vi.spyOn(process, 'exit').mockImplementation(() => {
       throw exited;
     });
-    const shutdown = makeShutdownHandler(close, new LoggerImpl({ enabled: false }));
+    const sut = new ServerShutdownHandler(new LoggerImpl({ enabled: false }), close);
 
-    const result = shutdown('SIGTERM');
-    await shutdown('unhandledRejection');
+    const result = sut.shutdown('SIGTERM');
+    await sut.shutdown('unhandledRejection');
 
     await expect(result).rejects.toBe(exited);
     expect(close).toHaveBeenCalledTimes(1);
@@ -31,9 +31,9 @@ describe('shutdown', () => {
     const exit = vi.spyOn(process, 'exit').mockImplementation(() => {
       throw exited;
     });
-    const shutdown = makeShutdownHandler(close, new LoggerImpl({ enabled: false }));
+    const sut = new ServerShutdownHandler(new LoggerImpl({ enabled: false }), close);
 
-    await expect(shutdown('SIGINT')).rejects.toBe(exited);
+    await expect(sut.shutdown('SIGINT')).rejects.toBe(exited);
     expect(exit).toHaveBeenCalledWith(fails ? 1 : 0);
   });
 });

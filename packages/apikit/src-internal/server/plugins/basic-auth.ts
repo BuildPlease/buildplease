@@ -4,6 +4,7 @@ import basicAuth, { type FastifyBasicAuthOptions } from '@fastify/basic-auth';
 import type { FastifyPluginAsync } from 'fastify';
 import fp from 'fastify-plugin';
 
+import { ApiErrorFactory } from '@/error';
 import type { ServerPluginOptions } from '@/server';
 
 const pluginName = 'apikit-basic-auth';
@@ -56,7 +57,7 @@ function validateCredentials(input: {
   const usernameMatches = secureCompare(input.inputUsername, input.expectedUsername);
   const passwordMatches = secureCompare(input.inputPassword, input.expectedPassword);
 
-  if (!usernameMatches || !passwordMatches) throw new Error('Access denied');
+  if (!usernameMatches || !passwordMatches) throw ApiErrorFactory.make('Authorization.UNAUTHORIZED');
 }
 
 function secureCompare(a: string | Buffer, b: string | Buffer): boolean {

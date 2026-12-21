@@ -6,6 +6,7 @@ import type { CorsConfig } from '@/cors';
 import type { ServerPluginOptions } from '@/server';
 
 const pluginName = 'apikit-cors';
+const LOG_PREFIX = '[CORS]';
 
 type OriginEntry = string | RegExp | boolean;
 
@@ -17,6 +18,14 @@ const corsPlugin: FastifyPluginAsync<ServerPluginOptions> = async (fastify, opti
   const config = options.configurationController.cors;
 
   if (!config.enabled) return;
+
+  if (config.allowAllOrigins && config.options.credentials === true) {
+    options.logger.alert(`${LOG_PREFIX} Every origin is allowed with credentials.`);
+  }
+
+  if (!config.allowAllOrigins && config.options.origin === undefined) {
+    options.logger.alert(`${LOG_PREFIX} Enabled without an origin.`);
+  }
 
   await fastify.register(fastifyCors, makeCorsOptions(config));
 };

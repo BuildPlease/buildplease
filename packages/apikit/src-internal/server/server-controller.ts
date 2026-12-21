@@ -1,6 +1,5 @@
 import type { Awaitable } from '@buildplease/core';
 import type { Logger } from '@buildplease/core/node';
-import { makeConfigurationAlerts } from '@src-internal/configuration/configuration-alerts';
 import Fastify, { type FastifyBaseLogger, type FastifyInstance, LogController } from 'fastify';
 import { inject, injectable } from 'inversify';
 
@@ -9,28 +8,11 @@ import type { I18nController } from '@/i18n';
 import type { ServerController, ServerPluginExternalHook, ServerPluginOptions, ServerStartOptions } from '@/server';
 import { Symbols } from '@/symbols';
 
-import { configureErrorHandler } from './error-handler';
 import { FastifyPlugins } from './plugins';
-import { makeShutdownHandler } from './shutdown';
+import { ServerErrorHandler } from './server-error-handler';
+import { ServerShutdownHandler } from './server-shutdown-handler';
 
 const LOG_PREFIX = '[Server]';
-const MIN_PORT = 1;
-const MAX_PORT = 65535;
-
-const EARLY_PLUGINS = [
-  FastifyPlugins.cookie,
-  FastifyPlugins.requestMetadata,
-  FastifyPlugins.requestScope,
-  FastifyPlugins.requestLogger,
-
-  FastifyPlugins.cors,
-  FastifyPlugins.multipart,
-  FastifyPlugins.basicAuth,
-  FastifyPlugins.health,
-  FastifyPlugins.metrics,
-] as const;
-
-const LATE_PLUGINS = [FastifyPlugins.staticFiles, FastifyPlugins.view] as const;
 
 @injectable()
 export class ServerControllerImpl implements ServerController {
@@ -54,30 +36,21 @@ export class ServerControllerImpl implements ServerController {
   }
 
   public async start(options: ServerStartOptions = {}): Promise<void> {
-    const { host, port } = this.configuration.server;
-
-    if (!Number.isInteger(port) || port < MIN_PORT || port > MAX_PORT) {
-      throw new Error(`Invalid server port "${port}", must be an integer 1-65535.`);
-    }
-
     const server = this.makeServer();
     this.server = server;
 
-    await this.configurePlugins(server, options.plugins);
-    configureErrorHandler(server, { logger: this.logger, isDebug: this.configuration.isDebug });
-    this.configureShutdownHandler(server, options.close);
-
+    await this.registerPlugins(server, options.plugins);
+    this.registerErrorHandler(server);
+    this.registerShutdown(server, options.close);
     await options.prepare?.();
-    this.alertRiskyConfiguration();
 
-    await server.ready();
+    if (this.configuration.isDebug) this.logger.alert(`${LOG_PREFIX} Debug mode is on.`);
+
     await server.listen({
-      host: host,
-      port: port,
+      host: this.configuration.server.host,
+      port: this.configuration.server.port,
       listenTextResolver: (address) => `${LOG_PREFIX} Listening at ${address}`,
     });
-
-    this.logger.info(`${LOG_PREFIX} Started on ${host}:${port}`);
   }
 
   // MARK: - Private
@@ -99,38 +72,49 @@ export class ServerControllerImpl implements ServerController {
     });
   }
 
-  private async configurePlugins(server: FastifyInstance, externalHook?: ServerPluginExternalHook): Promise<void> {
+  private async registerPlugins(server: FastifyInstance, appPlugins?: ServerPluginExternalHook): Promise<void> {
     const options: ServerPluginOptions = {
       i18nController: this.i18n,
       logger: this.logger,
       configurationController: this.configuration,
     };
 
-    for (const plugin of EARLY_PLUGINS) {
+    const earlyPlugins = [
+      FastifyPlugins.cookie,
+      FastifyPlugins.requestMetadata,
+      FastifyPlugins.requestScope,
+      FastifyPlugins.requestLogger,
+      FastifyPlugins.cors,
+      FastifyPlugins.multipart,
+      FastifyPlugins.basicAuth,
+      FastifyPlugins.health,
+      FastifyPlugins.metrics,
+    ];
+    const latePlugins = [FastifyPlugins.staticFiles, FastifyPlugins.view];
+
+    // MARK: - ApiKit plugins
+    for (const plugin of earlyPlugins) {
       await server.register(plugin, options);
     }
 
-    await externalHook?.(server, options);
+    // MARK: - App plugins
+    await appPlugins?.(server, options);
 
-    for (const plugin of LATE_PLUGINS) {
+    // MARK: - Static files and views
+    for (const plugin of latePlugins) {
       await server.register(plugin, options);
     }
   }
 
-  private alertRiskyConfiguration(): void {
-    for (const alert of makeConfigurationAlerts(this.configuration)) {
-      this.logger.alert(alert);
-    }
+  private registerErrorHandler(server: FastifyInstance): void {
+    const handler = new ServerErrorHandler(this.logger, this.configuration.isDebug);
+
+    server.setErrorHandler((error, request, reply) => handler.handle(error, request, reply));
   }
 
-  private configureShutdownHandler(server: FastifyInstance, close?: () => Awaitable<void>): void {
+  private registerShutdown(server: FastifyInstance, close?: () => Awaitable<void>): void {
     if (close) server.addHook('onClose', async () => close());
 
-    const shutdown = makeShutdownHandler(() => server.close(), this.logger);
-
-    process.on('SIGINT', () => shutdown('SIGINT'));
-    process.on('SIGTERM', () => shutdown('SIGTERM'));
-    process.on('uncaughtException', (error) => shutdown('uncaughtException', error));
-    process.on('unhandledRejection', (error) => shutdown('unhandledRejection', error));
+    new ServerShutdownHandler(this.logger, () => server.close()).watchProcess();
   }
 }
