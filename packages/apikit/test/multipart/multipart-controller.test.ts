@@ -1,15 +1,15 @@
-import { type MultipartPart, MultipartController } from '@src-internal/multipart/multipart-controller';
+import { MultipartControllerImpl } from '@src-internal/multipart/multipart-controller';
 import { type Mock, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { ApiError } from '@/error';
-import { type MultipartFileReader, MultipartFile } from '@/multipart';
+import { type MultipartFileReader, type MultipartPart, MultipartFile } from '@/multipart';
 
 describe('MultipartController', () => {
-  let sut: MultipartController;
+  let sut: MultipartControllerImpl;
   let coverReader: Mock<MultipartFileReader<string>>;
 
   beforeEach(() => {
-    sut = new MultipartController();
+    sut = new MultipartControllerImpl();
     coverReader = vi.fn<MultipartFileReader<string>>(async (file, fields) => {
       return `${fields.string('title')}:${new TextDecoder().decode(await file.bytes())}`;
     });

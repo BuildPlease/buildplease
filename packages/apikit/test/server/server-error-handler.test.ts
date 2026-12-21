@@ -4,6 +4,7 @@ import Fastify, { type FastifyInstance, type InjectOptions } from 'fastify';
 import { type MockInstance, afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { ApiError } from '@/error';
+import { makeConfigurationControllerFixture } from '#test/fixtures/configuration/configuration-controller';
 
 const BODY_LIMIT = 16;
 
@@ -107,7 +108,7 @@ describe('ServerErrorHandler', () => {
 });
 
 function registerSut(server: FastifyInstance, logger: Logger, isDebug: boolean): void {
-  const sut = new ServerErrorHandler(logger, isDebug);
+  const sut = new ServerErrorHandler(logger, makeConfigurationControllerFixture({ isDebug: isDebug }));
 
   server.setErrorHandler((error, request, reply) => sut.handle(error, request, reply));
 }

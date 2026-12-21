@@ -26,6 +26,9 @@ export const Symbols = defineSymbols({
     I18n: {
       Controller: Symbol.for(`${prefix}.I18n.Controller`),
     },
+    Multipart: {
+      Controller: Symbol.for(`${prefix}.Multipart.Controller`),
+    },
     Notification: {
       ChannelController: Symbol.for(`${prefix}.Notification.ChannelController`),
       Controller: Symbol.for(`${prefix}.Notification.Controller`),

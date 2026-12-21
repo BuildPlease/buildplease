@@ -17,6 +17,8 @@ const LOG_PREFIX = '[Server]';
 @injectable()
 export class ServerControllerImpl implements ServerController {
   private server?: FastifyInstance;
+  private readonly errorHandler: ServerErrorHandler;
+  private readonly shutdownHandler: ServerShutdownHandler;
 
   public constructor(
     @inject(Symbols.DI.I18n.Controller)
@@ -25,7 +27,10 @@ export class ServerControllerImpl implements ServerController {
     private readonly logger: Logger,
     @inject(Symbols.DI.Configuration.Controller)
     private readonly configuration: ConfigurationController,
-  ) {}
+  ) {
+    this.errorHandler = new ServerErrorHandler(logger, configuration);
+    this.shutdownHandler = new ServerShutdownHandler(logger);
+  }
 
   // MARK: - Public
 
@@ -107,14 +112,12 @@ export class ServerControllerImpl implements ServerController {
   }
 
   private registerErrorHandler(server: FastifyInstance): void {
-    const handler = new ServerErrorHandler(this.logger, this.configuration.isDebug);
-
-    server.setErrorHandler((error, request, reply) => handler.handle(error, request, reply));
+    server.setErrorHandler((error, request, reply) => this.errorHandler.handle(error, request, reply));
   }
 
   private registerShutdown(server: FastifyInstance, close?: () => Awaitable<void>): void {
     if (close) server.addHook('onClose', async () => close());
 
-    new ServerShutdownHandler(this.logger, () => server.close()).watchProcess();
+    this.shutdownHandler.watchProcess(server);
   }
 }

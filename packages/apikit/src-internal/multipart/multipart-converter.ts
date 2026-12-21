@@ -1,19 +1,24 @@
 import { FastifyMultipartSource } from '@src-internal/multipart/fastify-multipart-source';
-import { type MultipartPart, MultipartController } from '@src-internal/multipart/multipart-controller';
 import type { FastifyRequest } from 'fastify';
 import { inject, injectable } from 'inversify';
 
 import type { ConfigurationController } from '@/configuration';
-import type { MultipartBody, MultipartConverter, MultipartFileReaders } from '@/multipart';
+import type {
+  MultipartBody,
+  MultipartController,
+  MultipartConverter,
+  MultipartFileReaders,
+  MultipartPart,
+} from '@/multipart';
 import { Symbols } from '@/symbols';
 
 @injectable()
 export class MultipartConverterImpl implements MultipartConverter {
-  private readonly controller = new MultipartController();
-
   public constructor(
     @inject(Symbols.DI.Configuration.Controller)
     private readonly configuration: ConfigurationController,
+    @inject(Symbols.DI.Multipart.Controller)
+    private readonly controller: MultipartController,
   ) {}
 
   public convert<TFiles extends object>(

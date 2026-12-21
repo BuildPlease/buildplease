@@ -1,6 +1,7 @@
 import { Readable } from 'node:stream';
 
 import fastifyMultipart from '@fastify/multipart';
+import { MultipartControllerImpl } from '@src-internal/multipart/multipart-controller';
 import { MultipartConverterImpl } from '@src-internal/multipart/multipart-converter';
 import Fastify, { type FastifyInstance } from 'fastify';
 import { afterEach, describe, expect, it, vi } from 'vitest';
@@ -117,6 +118,7 @@ async function cancel(file: MultipartFile): Promise<string> {
 function makeSut(options: MultipartOptions): MultipartConverterImpl {
   return new MultipartConverterImpl(
     makeConfigurationControllerFixture({ multipart: { enabled: true, options: options } }),
+    new MultipartControllerImpl(),
   );
 }
 

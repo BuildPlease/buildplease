@@ -1,6 +1,7 @@
 import { type Logger, LogFlag } from '@buildplease/core/node';
 import type { FastifyReply, FastifyRequest } from 'fastify';
 
+import type { ConfigurationController } from '@/configuration';
 import { type ApiErrorCodes, type ApiErrorPath, ApiError, ApiErrorFactory } from '@/error';
 import { RequestLogMetadata } from '@/request';
 
@@ -34,23 +35,23 @@ const RejectionPaths = new Map<string, ApiKitErrorPath>([
 /**
  * @description Answers every error of a request: an `ApiError`, a rejected request or an unhandled error.
  * @example
- * const handler = new ServerErrorHandler(logger, configuration.isDebug);
- * server.setErrorHandler((error, request, reply) => handler.handle(error, request, reply));
+ * const errorHandler = new ServerErrorHandler(logger, configuration);
+ * server.setErrorHandler((error, request, reply) => errorHandler.handle(error, request, reply));
  */
 export class ServerErrorHandler {
   public constructor(
     private readonly logger: Logger,
-    private readonly isDebug: boolean,
+    private readonly configuration: ConfigurationController,
   ) {}
 
   /**
-   * @description Sends an `ApiError` as it is and a rejected request as a rejection. Any other error is unhandled: it goes to the log in full, and the client gets only the generic server error (500).
+   * @description Sends an `ApiError` as it is. A request Fastify or one of its plugins rejected goes out as a rejection. Any other error is unhandled: it goes to the log in full, and the client gets only the generic server error (500).
    * @param error - What a route, hook or plugin threw.
    * @param request - The request that failed.
    * @param reply - The reply that answers it.
    */
   public async handle(error: unknown, request: FastifyRequest, reply: FastifyReply): Promise<FastifyReply> {
-    if (this.isDebug) this.logger.debug(`${LOG_PREFIX} Error Handler:`, { error: error });
+    if (this.configuration.isDebug) this.logger.debug(`${LOG_PREFIX} Error Handler:`, { error: error });
 
     if (error instanceof ApiError) return this.send(reply, error);
     if (this.isRejectedRequest(error)) return this.sendRejection(error, reply);

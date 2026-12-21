@@ -1,12 +1,11 @@
 import { Readable } from 'node:stream';
 
 import type { MultipartFile as FastifyMultipartFile, Multipart, MultipartValue } from '@fastify/multipart';
-import type { MultipartPart } from '@src-internal/multipart/multipart-controller';
 import { MultipartErrorFactory } from '@src-internal/multipart/multipart-error-factory';
 import type { FastifyRequest } from 'fastify';
 
 import { ApiErrorFactory } from '@/error';
-import { MultipartFile } from '@/multipart';
+import { type MultipartPart, MultipartFile } from '@/multipart';
 
 export class FastifyMultipartSource {
   // MARK: - Stream
