@@ -1,4 +1,4 @@
-import type { ConfigurationSource } from '@buildplease/core/node';
+import type { ConfigurationSource, EnvironmentRegistry } from '@buildplease/core/node';
 
 type InferFields<Fields> = {
   readonly [Key in keyof Fields]: Fields[Key] extends WebKitConfigurationValue ? string : InferFields<Fields[Key]>;
@@ -17,10 +17,19 @@ export interface WebKitConfigurationFields {
 }
 
 /**
- * @description Configuration of a web application. `webkit build` resolves its public fields into `.webkit/public.mjs`.
+ * @description Input of `defineWebKitConfiguration`.
  */
-export interface WebKitConfiguration<Public extends WebKitConfigurationFields = WebKitConfigurationFields> {
+export interface WebKitConfigurationInput<Public extends WebKitConfigurationFields = WebKitConfigurationFields> {
   readonly public: Public;
+}
+
+/**
+ * @description Configuration of a web application. `webkit build` resolves it into the `.webkit` modules.
+ */
+export interface WebKitConfiguration<
+  Public extends WebKitConfigurationFields = WebKitConfigurationFields,
+> extends WebKitConfigurationInput<Public> {
+  readonly environments: EnvironmentRegistry;
 }
 
 /**
@@ -32,11 +41,13 @@ export type InferWebKitPublicConfiguration<Configuration extends WebKitConfigura
 
 /**
  * @description Defines the configuration of a web application.
- * @param configuration - Configuration with its public fields.
+ * @param environments - Environments of the application, made by `defineEnvironments`.
+ * @param input - Public fields.
  * @returns The configuration.
  */
 export function defineWebKitConfiguration<const Public extends WebKitConfigurationFields>(
-  configuration: WebKitConfiguration<Public>,
+  environments: EnvironmentRegistry,
+  input: WebKitConfigurationInput<Public>,
 ): WebKitConfiguration<Public> {
-  return configuration;
+  return { ...input, environments: environments };
 }
