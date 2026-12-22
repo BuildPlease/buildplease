@@ -96,14 +96,19 @@ environment.config.ts
 
 ### 2.2 WebKit
 
-Define the public configuration in `environment.config.ts`:
+Define the environments and the public configuration in `environment.config.ts`:
 
 ```ts
-import { defineSource, defineWebKitConfiguration } from '@buildplease/webkit/node';
+import { defineEnvironments, defineSource, defineWebKitConfiguration } from '@buildplease/webkit/node';
 
-const from = defineSource({});
+const environments = defineEnvironments({
+  staging: { file: '.env.staging' },
+  production: { file: '.env.production' },
+});
 
-export default defineWebKitConfiguration({
+const from = defineSource(environments);
+
+export default defineWebKitConfiguration(environments, {
   public: {
     apiUrl: from.env('APP_API_URL'),
     locale: from.env('APP_LOCALE').default('en'),
@@ -111,17 +116,18 @@ export default defineWebKitConfiguration({
 });
 ```
 
-Set `APP_API_URL` in `.env.production` and generate the public module before building the application.
+Set `APP_API_URL` in `.env.production` and generate the modules before building the application.
 
 ```bash
-webkit build --env-file .env.production
+webkit build --env production
 ```
 
-Register the generated module in `package.json`:
+Register the generated modules in `package.json`:
 
 ```json
 {
   "imports": {
+    "#webkit/environment": "./.webkit/environment.mjs",
     "#webkit/public": "./.webkit/public.mjs"
   }
 }
@@ -140,7 +146,7 @@ const apiUrl = configuration.apiUrl;
 ```text
 environment.config.ts
         │
-   webkit build            resolves the public values into .webkit/public.mjs
+   webkit build            writes the environments and public values into .webkit
         │
  WebKitApplication.run     registers the assemblies and returns the runtime scope
 ```

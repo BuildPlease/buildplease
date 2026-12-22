@@ -30,14 +30,19 @@ pnpm add @buildplease/core @buildplease/webkit
 
 ### 3.1 Configuration
 
-Define `environment.config.ts` with the sources of `@buildplease/core`:
+Define the environments and the public values in `environment.config.ts`:
 
 ```ts
-import { defineSource, defineWebKitConfiguration } from '@buildplease/webkit/node';
+import { defineEnvironments, defineSource, defineWebKitConfiguration } from '@buildplease/webkit/node';
 
-const from = defineSource({});
+const environments = defineEnvironments({
+  staging: { file: '.env.staging' },
+  production: { file: '.env.production' },
+});
 
-export default defineWebKitConfiguration({
+const from = defineSource(environments);
+
+export default defineWebKitConfiguration(environments, {
   public: {
     apiUrl: from.env('APP_API_URL'),
     cookieName: from.static('session'),
@@ -51,24 +56,37 @@ export default defineWebKitConfiguration({
 Run before the application's framework build:
 
 ```bash
-webkit build
-webkit build --env-file .env.production
+webkit build --env production
 ```
 
-`--dir` and `--env-file` resolve against the working directory. Variables already set in the process take precedence over the env file.
+`--env` selects one of the environments. Its file is read from the application directory and supplies the values. An unknown environment or a missing file fails the build.
 
-WebKit generates `.webkit/public.mjs` and its `.d.mts` declaration at build time. Public values ship to the browser.
+`--dir` resolves against the working directory. Variables already set in the process take precedence over the env file.
+
+WebKit generates two modules with their `.d.mts` declarations at build time. Their values ship to the browser.
+
+| Module                    | Exports                                               |
+| ------------------------- | ----------------------------------------------------- |
+| `.webkit/environment.mjs` | The `Environment` enum and the selected `environment` |
+| `.webkit/public.mjs`      | The public values as the default export               |
 
 Empty strings and whitespace are preserved. Defaults apply only to missing values, and a missing value without a default fails the build.
 
-Register the import in the application's `package.json`:
+Register the imports in the application's `package.json`:
 
 ```json
 {
   "imports": {
+    "#webkit/environment": "./.webkit/environment.mjs",
     "#webkit/public": "./.webkit/public.mjs"
   }
 }
+```
+
+```ts
+import { Environment, environment } from '#webkit/environment';
+
+const isProduction = environment === Environment.production;
 ```
 
 ### 3.3 Runtime
@@ -161,7 +179,7 @@ console.log(await httpClient.execute(hello));
 With `APP_API_URL` in `.env.production` pointing to the running [ApiKit demo](../apikit#3-demo):
 
 ```bash
-webkit build --env-file .env.production
+webkit build --env production
 node src/main.ts
 ```
 

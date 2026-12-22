@@ -6,13 +6,14 @@ import type {
   WebKitConfigurationValue,
 } from '@node/configuration/webkit-configuration';
 
-const PUBLIC_KEY = 'public';
+const CONFIGURATION_KEYS = ['environments', 'public'];
 
 export function isWebKitConfiguration(value: unknown): value is WebKitConfiguration {
   return (
     isPlainObject(value) &&
-    Object.keys(value).every((key) => key === PUBLIC_KEY) &&
-    isWebKitConfigurationFields(value[PUBLIC_KEY])
+    Object.keys(value).every((key) => CONFIGURATION_KEYS.includes(key)) &&
+    isPlainObject(value.environments) &&
+    isWebKitConfigurationFields(value.public)
   );
 }
 

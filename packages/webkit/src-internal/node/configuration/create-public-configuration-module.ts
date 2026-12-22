@@ -1,54 +1,40 @@
-import { mkdirSync, writeFileSync } from 'node:fs';
-import { join, resolve } from 'node:path';
+import { writeFileSync } from 'node:fs';
+import { join } from 'node:path';
 
+import type { Environment } from '@buildplease/core';
 import { type ConfigurationSchema, defineConfiguration, field, resolveConfiguration } from '@buildplease/core/node';
 import { isWebKitConfigurationValue } from '@internal/node/configuration/is-webkit-configuration';
-import type {
-  WebKitConfiguration,
-  WebKitConfigurationFields,
-  WebKitConfigurationValue,
-} from '@node/configuration/webkit-configuration';
+import type { WebKitConfigurationFields, WebKitConfigurationValue } from '@node/configuration/webkit-configuration';
 
-const OUTPUT_DIRECTORY = '.webkit';
 const MODULE_FILE = 'public.mjs';
 const DECLARATION_FILE = 'public.d.mts';
 const CONFIGURATION_KEY = 'public';
 const INDENT = '  ';
 
-export interface CreatePublicConfigurationModuleOptions {
-  /** Application root containing environment.config.ts. */
-  readonly dir: string;
-  readonly configuration: WebKitConfiguration;
-}
-
-export interface PublicConfigurationModule {
-  readonly outputDir: string;
-  readonly files: readonly string[];
-}
-
 /**
  * @description Resolves the public configuration from the process environment and writes it with its declaration.
- * @param options - Application root and configuration.
- * @returns Output directory and written files.
+ * @param fields - Public fields.
+ * @param environment - Selected environment.
+ * @param outputDir - Directory of the generated files.
  */
 export async function createPublicConfigurationModule(
-  options: CreatePublicConfigurationModuleOptions,
-): Promise<PublicConfigurationModule> {
-  const fields = options.configuration.public;
-  const values = await resolvePublicConfiguration(fields);
-  const outputDir = join(resolve(options.dir), OUTPUT_DIRECTORY);
+  fields: WebKitConfigurationFields,
+  environment: Environment,
+  outputDir: string,
+): Promise<void> {
+  const values = await resolvePublicConfiguration(fields, environment);
 
-  mkdirSync(outputDir, { recursive: true });
   writeFileSync(join(outputDir, MODULE_FILE), makeModule(values), 'utf8');
   writeFileSync(join(outputDir, DECLARATION_FILE), makeDeclaration(fields), 'utf8');
-
-  return { outputDir: outputDir, files: [MODULE_FILE, DECLARATION_FILE] };
 }
 
-async function resolvePublicConfiguration(fields: WebKitConfigurationFields): Promise<unknown> {
+async function resolvePublicConfiguration(
+  fields: WebKitConfigurationFields,
+  environment: Environment,
+): Promise<unknown> {
   const contract = defineConfiguration(CONFIGURATION_KEY, makeSchema(fields));
 
-  return resolveConfiguration(contract, fields);
+  return resolveConfiguration(contract, fields, { environment: environment });
 }
 
 function makeSchema(fields: WebKitConfigurationFields): ConfigurationSchema {
