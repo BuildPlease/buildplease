@@ -36,7 +36,7 @@
     "prepack": "nuxt-module-build build",
     "test": "vitest run",
     "test:watch": "vitest watch",
-    "typecheck": "vue-tsc --noEmit && nuxt typecheck playground"
+    "typecheck": "vue-tsc --noEmit && vue-tsc --build --noEmit playground"
   },
   "dependencies": {
     "@nuxt/kit": "4.7.1",
