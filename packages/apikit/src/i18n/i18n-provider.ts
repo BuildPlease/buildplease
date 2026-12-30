@@ -10,9 +10,10 @@ export class I18nProvider {
    *
    * @param key - Translation key (e.g., 'errors.INVALID_EMAIL')
    * @param options - Optional interpolation and config
+   * @param locale - Locale of the text, the current one by default
    */
-  static t(key: string, options: TOptions = {}): string {
-    return i18next.t(key, { ...options, lng: this.currentLocale });
+  static t(key: string, options: TOptions = {}, locale: string = this.currentLocale): string {
+    return i18next.t(key, { ...options, lng: locale });
   }
 
   /**

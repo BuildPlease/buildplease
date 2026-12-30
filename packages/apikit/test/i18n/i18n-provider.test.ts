@@ -34,4 +34,12 @@ describe('I18nProvider', () => {
 
     expect(text).toBe(BadRequestTexts.en);
   });
+
+  it('given a request in English, when a key is translated for a Slovak recipient, then it is in Slovak', () => {
+    const request = makeRequestScopeDataFixture({ locale: 'en' });
+
+    const text = RequestScope.run(request, () => sut.t(BAD_REQUEST_KEY, {}, 'sk'));
+
+    expect(text).toBe(BadRequestTexts.sk);
+  });
 });
