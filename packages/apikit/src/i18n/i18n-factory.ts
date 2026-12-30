@@ -11,6 +11,12 @@ export interface I18nFactoryOptions {
   overrideMessage?: string | null;
 
   /**
+   * @description Locale of the text, for example for an email or a push in the language of its recipient.
+   * @default The locale of the active request, or the default locale outside a request.
+   */
+  locale?: string;
+
+  /**
    * @description i18next options passed to the active i18n provider.
    * @default undefined
    */
@@ -41,8 +47,8 @@ export class I18nFactory {
    * @returns Localized text from the active i18n provider.
    */
   public static make(key: string, options: I18nFactoryOptions = {}): string {
-    const { overrideMessage, i18n } = options;
+    const { overrideMessage, locale, i18n } = options;
 
-    return overrideMessage ?? I18nProvider.t(key, i18n);
+    return overrideMessage ?? I18nProvider.t(key, i18n, locale);
   }
 }
